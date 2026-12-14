@@ -1,0 +1,84 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * TransactionHub design tokens.
+ * Neutral ink scale + a single "ledger green" accent. Status colors are reserved
+ * for payment states and never used decoratively.
+ */
+:root {
+  --background: #fafaf9;
+  --surface: #ffffff;
+  --surface-muted: #f3f3f1;
+  --foreground: #0c0d0f;
+  --muted: #5b616b;
+  --border: #e4e4e0;
+  --accent: #0e7c66;
+  --accent-foreground: #ffffff;
+  --success: #157f3d;
+  --warning: #a35c00;
+  --danger: #c4302b;
+  --info: #2457c5;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not(.light) {
+    --background: #0b0c0e;
+    --surface: #121418;
+    --surface-muted: #181b20;
+    --foreground: #ecedee;
+    --muted: #8a9099;
+    --border: #23262c;
+    --accent: #2bb894;
+    --accent-foreground: #06140f;
+    --success: #3fbf6f;
+    --warning: #e0a04a;
+    --danger: #ef6a63;
+    --info: #6f9bf5;
+  }
+}
+
+.dark {
+  --background: #0b0c0e;
+  --surface: #121418;
+  --surface-muted: #181b20;
+  --foreground: #ecedee;
+  --muted: #8a9099;
+  --border: #23262c;
+  --accent: #2bb894;
+  --accent-foreground: #06140f;
+  --success: #3fbf6f;
+  --warning: #e0a04a;
+  --danger: #ef6a63;
+  --info: #6f9bf5;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-surface-muted: var(--surface-muted);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-border: var(--border);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
+  --color-info: var(--info);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+  --radius-card: 0.625rem;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-feature-settings: "ss01", "cv11";
+}
+
+/* Tabular figures for every amount, so columns of money line up. */
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
