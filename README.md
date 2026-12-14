@@ -47,16 +47,17 @@ Details: [docs/architecture/overview.md](docs/architecture/overview.md)
 
 ## Local Setup
 
-Requirements: JDK 21+, Maven 3.9+, Node.js 18.18+, Docker.
+Requirements: JDK 21+, Node.js 24 LTS (20.9+), Docker.
 
 ```bash
 # Backend
-cd services && mvn verify
-mvn -pl payment-engine spring-boot:run
+cd services
+./mvnw verify
+./mvnw -pl payment-engine spring-boot:run   # http://localhost:8080/actuator/health
 
 # Dashboard
 npm install
-npm run dev --workspace apps/dashboard
+npm run dev                                 # http://localhost:3000
 ```
 
 ## Links

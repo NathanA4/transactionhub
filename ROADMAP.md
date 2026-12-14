@@ -5,9 +5,9 @@ Persistent checkpoint for the 45-day build. Each session starts by reading this 
 ## Current Status
 
 - **Current day:** 1 (Foundation)
-- **Last checkpoint:** 2026-12-14. Repository initialized.
-- **Next action:** Scaffold the payment engine and the dashboard.
-- **Blockers:** Docker is not installed on the development machine. It is needed for Day 2 (Compose) and for Testcontainers. Local Node.js is 18.18; Next.js 16 needs 20.9+.
+- **Last checkpoint:** 2026-12-14. Day 1 complete. Backend and dashboard scaffolded, CI added.
+- **Next action:** Day 2. Docker Compose (PostgreSQL, Redis, Kafka), Flyway baseline migration, JPA setup, Testcontainers base test.
+- **Blockers:** Docker is not installed on the development machine. It is needed for Day 2 (Compose) and for Testcontainers. Local Node.js is 18.18 (end-of-life). The dashboard needs Node 20.9+, and the project pins 24 LTS in `.nvmrc`.
 
 ## Priority Order (if the timeline slips)
 
@@ -27,7 +27,7 @@ Persistent checkpoint for the 45-day build. Each session starts by reading this 
 Legend: `[x]` done and verified · `[~]` in progress · `[ ]` not started
 
 ### Week 1: Foundation and Core Architecture
-- [~] Day 1: Repository, architecture, project structure, backend and frontend scaffolding
+- [x] Day 1: Repository, architecture, project structure, backend and frontend scaffolding
 - [ ] Day 2: PostgreSQL, Docker, database models, migrations
 - [ ] Day 3: Authentication, merchant accounts, authorization, permissions
 - [ ] Day 4: Payment intent models, initial REST endpoints
@@ -90,6 +90,11 @@ Legend: `[x]` done and verified · `[~]` in progress · `[ ]` not started
 ### Day 1 (2026-12-14)
 - Initialized the monorepo and directory structure
 - Wrote initial architecture overview and ADR-0001 (modular monolith)
+- Created the GitHub repository and pushed the first commit
+- Scaffolded the payment engine: Spring Boot 4.2.0, Java 21 target, Maven wrapper, actuator health probes
+- Added the request ID filter (correlation ID, log-injection safe) and a consistent API error envelope (12 tests passing)
+- Scaffolded the dashboard: Next.js 16.5, React 19.3, Tailwind 4.3, with design tokens, logo mark, and home page. Lint, typecheck, and build pass
+- Added GitHub Actions CI (backend verify, dashboard lint/typecheck/build)
 
 ## Architectural Decisions
 
@@ -101,3 +106,4 @@ Legend: `[x]` done and verified · `[~]` in progress · `[ ]` not started
 
 - `JAVA_HOME` points to JDK 23 and Maven builds with `--release 21`. The `java` on PATH is Java 8, so use `mvn`, not raw `java`.
 - No Docker and no GitHub CLI are installed. Git pushes over HTTPS with stored credentials.
+- Day 1 frontend verification used a portable Node 24 from a temporary directory. Install Node 24 LTS for regular development.
