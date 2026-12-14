@@ -1,6 +1,8 @@
 spring:
   application:
     name: transactionhub-engine
+  jackson:
+    property-naming-strategy: SNAKE_CASE
   lifecycle:
     timeout-per-shutdown-phase: 20s
 
