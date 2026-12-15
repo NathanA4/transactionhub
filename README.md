@@ -30,20 +30,7 @@ Distributed payment processing infrastructure featuring idempotent transactions,
 
 ## Architecture
 
-```mermaid
-flowchart LR
-  Dashboard[Dashboard / Checkout] --> API[Payment Engine API]
-  SDK[SDKs / CLI] --> API
-  API --> PG[(PostgreSQL)]
-  API --> Redis[(Redis)]
-  API -- outbox --> Kafka[[Kafka]]
-  Kafka --> Workers[Workers]
-  Workers --> Webhooks[Webhook Delivery]
-  API --> Router[Gateway Router]
-  Router --> GW[Gateway Simulator]
-```
-
-Details: [docs/architecture/overview.md](docs/architecture/overview.md)
+See [docs/architecture/overview.md](docs/architecture/overview.md).
 
 ## Local Setup
 
