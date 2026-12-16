@@ -34,7 +34,9 @@ See [docs/architecture/overview.md](docs/architecture/overview.md).
 
 ## Local Setup
 
-Requirements: JDK 21+, Node.js 24 LTS (20.9+), Docker.
+Requirements: JDK 21+, Node.js 24 LTS (20.9+), PostgreSQL 18.
+
+Tests start their own PostgreSQL. To run the backend, create a `transactionhub` database and set the `POSTGRES_*` environment variables listed in [.env.example](.env.example).
 
 ```bash
 # Backend

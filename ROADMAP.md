@@ -4,9 +4,9 @@ Persistent checkpoint for the 45-day build. Each session starts by reading this 
 
 ## Current Status
 
-- **Current day:** 1 (Foundation)
-- **Last checkpoint:** 2026-12-14. Day 1 complete. Backend and dashboard scaffolded, CI added.
-- **Next action:** Day 2. Docker Compose (PostgreSQL, Redis, Kafka), Flyway baseline migration, JPA setup, Testcontainers base test.
+- **Current day:** 2 (Database)
+- **Last checkpoint:** 2026-12-15. JPA and Flyway configured, first migration applied and tested.
+- **Next action:** Day 2. Merchant and user tables, entities, and constraint tests. Then the money type, then Docker Compose (PostgreSQL, Redis, Kafka) once Docker is installed.
 - **Blockers:** Docker is not installed on the development machine. It is needed for Day 2 (Compose) and for Testcontainers. Local Node.js is 18.18 (end-of-life). The dashboard needs Node 20.9+, and the project pins 24 LTS in `.nvmrc`.
 
 ## Priority Order (if the timeline slips)
@@ -28,7 +28,7 @@ Legend: `[x]` done and verified · `[~]` in progress · `[ ]` not started
 
 ### Week 1: Foundation and Core Architecture
 - [x] Day 1: Repository, architecture, project structure, backend and frontend scaffolding
-- [ ] Day 2: PostgreSQL, Docker, database models, migrations
+- [~] Day 2: PostgreSQL, Docker, database models, migrations
 - [ ] Day 3: Authentication, merchant accounts, authorization, permissions
 - [ ] Day 4: Payment intent models, initial REST endpoints
 - [ ] Day 5: Payment state machine, transaction validation
@@ -95,6 +95,11 @@ Legend: `[x]` done and verified · `[~]` in progress · `[ ]` not started
 - Added the request ID filter (correlation ID, log-injection safe) and a consistent API error envelope (12 tests passing)
 - Scaffolded the dashboard: Next.js 16.5, React 19.3, Tailwind 4.3, with design tokens, logo mark, and home page. Lint, typecheck, and build pass
 - Added GitHub Actions CI (backend verify, dashboard lint/typecheck/build)
+
+### Day 2 (2026-12-15)
+- Configured Spring Data JPA, Flyway, and the PostgreSQL driver. Flyway owns the schema; Hibernate only validates it
+- Added the first migration: a currency reference table with minor-unit digits
+- Added database tests that run on embedded PostgreSQL 18.7, because Docker is not installed. Planned move to Testcontainers once it is (16 tests passing)
 
 ## Architectural Decisions
 
