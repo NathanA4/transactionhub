@@ -48,8 +48,3 @@ cd services
 npm install
 npm run dev                                 # http://localhost:3000
 ```
-
-## Links
-
-- Live demo: not deployed yet
-- API documentation: not published yet
