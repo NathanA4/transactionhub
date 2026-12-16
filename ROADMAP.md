@@ -5,8 +5,8 @@ Persistent checkpoint for the 45-day build. Each session starts by reading this 
 ## Current Status
 
 - **Current day:** 2 (Database)
-- **Last checkpoint:** 2026-12-15. JPA and Flyway configured, first migration applied and tested.
-- **Next action:** Day 2. Merchant and user tables, entities, and constraint tests. Then the money type, then Docker Compose (PostgreSQL, Redis, Kafka) once Docker is installed.
+- **Last checkpoint:** 2026-12-15. Merchant and user tables, entities, and constraint tests in place.
+- **Next action:** Day 2. Money type (integer minor units plus currency). Then Docker Compose (PostgreSQL, Redis, Kafka) once Docker is installed.
 - **Blockers:** Docker is not installed on the development machine. It is needed for Day 2 (Compose) and for Testcontainers. Local Node.js is 18.18 (end-of-life). The dashboard needs Node 20.9+, and the project pins 24 LTS in `.nvmrc`.
 
 ## Priority Order (if the timeline slips)
@@ -100,6 +100,7 @@ Legend: `[x]` done and verified · `[~]` in progress · `[ ]` not started
 - Configured Spring Data JPA, Flyway, and the PostgreSQL driver. Flyway owns the schema; Hibernate only validates it
 - Added the first migration: a currency reference table with minor-unit digits
 - Added database tests that run on embedded PostgreSQL 18.7, because Docker is not installed. Planned move to Testcontainers once it is (16 tests passing)
+- Added merchants and users. The database enforces unique case-insensitive emails, valid roles and statuses, and that every user belongs to a real merchant. User lookups by ID or list are scoped to a merchant (27 tests passing)
 
 ## Architectural Decisions
 
