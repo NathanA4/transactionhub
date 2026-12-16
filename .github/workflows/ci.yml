@@ -28,6 +28,19 @@ jobs:
           cache: maven
       - name: Build and test
         run: ./mvnw -B verify
+      - name: Start the full stack
+        working-directory: .
+        env:
+          POSTGRES_PASSWORD: ci-only
+        run: |
+          docker compose up -d --build --wait --wait-timeout 240
+          curl --fail --silent --show-error http://localhost:8080/actuator/health
+      - name: Show container logs
+        if: failure()
+        working-directory: .
+        env:
+          POSTGRES_PASSWORD: ci-only
+        run: docker compose logs --tail 100
       - name: Upload test reports
         if: failure()
         uses: actions/upload-artifact@v4

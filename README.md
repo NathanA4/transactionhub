@@ -34,15 +34,14 @@ See [docs/architecture/overview.md](docs/architecture/overview.md).
 
 ## Local Setup
 
-Requirements: JDK 21+, Node.js 24 LTS (20.9+), PostgreSQL 18.
+Requirements: JDK 21+, Node.js 24 LTS (20.9+), Docker.
 
-Tests start their own PostgreSQL. To run the backend, create a `transactionhub` database and set the `POSTGRES_*` environment variables listed in [.env.example](.env.example).
+Copy [.env.example](.env.example) to `.env` and set `POSTGRES_PASSWORD`. Change `POSTGRES_PORT` if 5432 is already in use.
 
 ```bash
-# Backend
-cd services
-./mvnw verify
-./mvnw -pl payment-engine spring-boot:run   # http://localhost:8080/actuator/health
+# Backend, PostgreSQL, Redis, and Kafka
+(cd services && ./mvnw verify)
+docker compose up -d --build --wait         # http://localhost:8080/actuator/health
 
 # Dashboard
 npm install
