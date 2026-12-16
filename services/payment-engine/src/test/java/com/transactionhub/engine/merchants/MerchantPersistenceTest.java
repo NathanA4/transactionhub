@@ -3,6 +3,7 @@ package com.transactionhub.engine.merchants;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.transactionhub.engine.common.money.CurrencyCode;
 import com.transactionhub.engine.support.IntegrationTest;
 import jakarta.persistence.EntityManager;
 import java.util.UUID;
@@ -38,7 +39,7 @@ class MerchantPersistenceTest {
 
         assertThat(found).isNotSameAs(saved);
         assertThat(found.getName()).isEqualTo("Test Shop");
-        assertThat(found.getDefaultCurrency()).isEqualTo("CAD");
+        assertThat(found.getDefaultCurrency()).isEqualTo(CurrencyCode.CAD);
         assertThat(found.getStatus()).isEqualTo(MerchantStatus.ACTIVE);
         assertThat(found.getCreatedAt()).isEqualTo(saved.getCreatedAt());
         assertThat(found.getId().version()).isEqualTo(7);
@@ -55,14 +56,15 @@ class MerchantPersistenceTest {
     }
 
     @Test
-    void rejectsUnsupportedCurrency() {
+    void databaseRejectsUnsupportedCurrency() {
         assertRejected("merchants_default_currency_fk",
-                () -> merchants.saveAndFlush(new Merchant("Test Shop", "XXX")));
+                () -> jdbc.update("INSERT INTO merchants (id, name, default_currency, status, created_at)"
+                        + " VALUES (?, 'Test Shop', 'XXX', 'ACTIVE', now())", UUID.randomUUID()));
     }
 
     @Test
     void rejectsBlankMerchantName() {
-        assertRejected("merchants_name_not_blank", () -> merchants.saveAndFlush(new Merchant("   ", "CAD")));
+        assertRejected("merchants_name_not_blank", () -> merchants.saveAndFlush(new Merchant("   ", CurrencyCode.CAD)));
     }
 
     @Test
@@ -126,7 +128,7 @@ class MerchantPersistenceTest {
     }
 
     private Merchant merchant(String name) {
-        return merchants.saveAndFlush(new Merchant(name, "CAD"));
+        return merchants.saveAndFlush(new Merchant(name, CurrencyCode.CAD));
     }
 
     private User user(Merchant merchant, String email) {

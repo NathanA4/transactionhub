@@ -1,5 +1,6 @@
 package com.transactionhub.engine.merchants;
 
+import com.transactionhub.engine.common.money.CurrencyCode;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -26,8 +27,9 @@ public class Merchant {
     @Column(nullable = false, length = 120)
     private String name;
 
+    @Enumerated(EnumType.STRING)
     @Column(name = "default_currency", nullable = false, length = 3)
-    private String defaultCurrency;
+    private CurrencyCode defaultCurrency;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
@@ -38,7 +40,7 @@ public class Merchant {
 
     protected Merchant() {}
 
-    public Merchant(String name, String defaultCurrency) {
+    public Merchant(String name, CurrencyCode defaultCurrency) {
         this.name = name.strip();
         this.defaultCurrency = defaultCurrency;
         this.status = MerchantStatus.ACTIVE;
@@ -61,7 +63,7 @@ public class Merchant {
         return name;
     }
 
-    public String getDefaultCurrency() {
+    public CurrencyCode getDefaultCurrency() {
         return defaultCurrency;
     }
 

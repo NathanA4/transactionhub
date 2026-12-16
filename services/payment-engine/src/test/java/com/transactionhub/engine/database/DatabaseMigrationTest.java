@@ -3,7 +3,11 @@ package com.transactionhub.engine.database;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.transactionhub.engine.common.money.CurrencyCode;
 import com.transactionhub.engine.support.IntegrationTest;
+import java.util.Arrays;
+import java.util.Map;
+import java.util.stream.Collectors;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -29,7 +33,18 @@ class DatabaseMigrationTest {
     @Test
     void seedsCurrenciesWithTheirMinorUnits() {
         assertThat(minorUnitDigits("USD")).isEqualTo(2);
+        assertThat(minorUnitDigits("ETB")).isEqualTo(2);
         assertThat(minorUnitDigits("JPY")).isZero();
+    }
+
+    @Test
+    void currencyTableMatchesCurrencyCodeEnum() {
+        Map<String, Integer> inDatabase = jdbc.queryForList("SELECT code, minor_unit_digits FROM currencies").stream()
+                .collect(Collectors.toMap(row -> (String) row.get("code"), row -> (Integer) row.get("minor_unit_digits")));
+        Map<String, Integer> inCode = Arrays.stream(CurrencyCode.values())
+                .collect(Collectors.toMap(CurrencyCode::name, CurrencyCode::minorUnitDigits));
+
+        assertThat(inDatabase).isEqualTo(inCode);
     }
 
     @Test
