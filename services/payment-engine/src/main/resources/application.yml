@@ -28,6 +28,10 @@ server:
     include-stacktrace: never
     include-message: never
 
+transactionhub:
+  auth:
+    session-ttl: 12h
+
 management:
   endpoints:
     web:

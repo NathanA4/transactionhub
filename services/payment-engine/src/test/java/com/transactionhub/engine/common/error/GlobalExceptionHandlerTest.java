@@ -18,6 +18,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -26,6 +28,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
 @IntegrationTest
+@WithMockUser
 @Import(GlobalExceptionHandlerTest.ProbeController.class)
 class GlobalExceptionHandlerTest {
 
@@ -73,6 +76,14 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
+    void permissionFailureIs403NotAServerError() throws Exception {
+        mockMvc.perform(get("/test/forbidden"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error.type").value("permission_error"))
+                .andExpect(jsonPath("$.error.code").value("permission_denied"));
+    }
+
+    @Test
     void unexpectedFailureDoesNotLeakInternals() throws Exception {
         mockMvc.perform(get("/test/boom").header("X-Request-Id", "trace-abc-123"))
                 .andExpect(status().isInternalServerError())
@@ -95,6 +106,11 @@ class GlobalExceptionHandlerTest {
         @GetMapping("/test/charges/{id}")
         String get(@PathVariable String id) {
             throw ApiException.notFound("charge", id);
+        }
+
+        @GetMapping("/test/forbidden")
+        String forbidden() {
+            throw new AccessDeniedException("denied");
         }
 
         @GetMapping("/test/boom")

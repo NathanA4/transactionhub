@@ -36,6 +36,9 @@ public class User {
     @Column(name = "full_name", nullable = false, length = 120)
     private String fullName;
 
+    @Column(name = "password_hash", nullable = false)
+    private String passwordHash;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private UserRole role;
@@ -45,11 +48,12 @@ public class User {
 
     protected User() {}
 
-    public User(Merchant merchant, String email, String fullName, UserRole role) {
+    public User(Merchant merchant, String email, String fullName, UserRole role, String passwordHash) {
         this.merchant = merchant;
         this.email = normalizeEmail(email);
         this.fullName = fullName.strip();
         this.role = role;
+        this.passwordHash = passwordHash;
         this.createdAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
     }
 
@@ -72,6 +76,10 @@ public class User {
 
     public String getFullName() {
         return fullName;
+    }
+
+    public String getPasswordHash() {
+        return passwordHash;
     }
 
     public UserRole getRole() {

@@ -132,12 +132,12 @@ class MerchantPersistenceTest {
     }
 
     private User user(Merchant merchant, String email) {
-        return users.saveAndFlush(new User(merchant, email, "Test Owner", UserRole.OWNER));
+        return users.saveAndFlush(new User(merchant, email, "Test Owner", UserRole.OWNER, "not-a-real-hash"));
     }
 
     private void insertUser(UUID merchantId, String email, String role) {
-        jdbc.update("INSERT INTO users (id, merchant_id, email, full_name, role, created_at)"
-                + " VALUES (?, ?, ?, 'Test Owner', ?, now())", UUID.randomUUID(), merchantId, email, role);
+        jdbc.update("INSERT INTO users (id, merchant_id, email, full_name, role, created_at, password_hash)"
+                + " VALUES (?, ?, ?, 'Test Owner', ?, now(), 'not-a-real-hash')", UUID.randomUUID(), merchantId, email, role);
     }
 
     private static void assertRejected(String constraint, ThrowingCallable write) {

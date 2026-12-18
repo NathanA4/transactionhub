@@ -8,6 +8,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -29,6 +30,13 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     ResponseEntity<ApiError> handleApiException(ApiException ex, HttpServletRequest request) {
         return ResponseEntity.status(ex.status())
                 .body(ApiError.of(ex.type(), ex.code(), ex.getMessage(), ex.param(), RequestIdFilter.current(request)));
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    ResponseEntity<ApiError> handleAccessDenied(HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .body(ApiError.of(ErrorType.PERMISSION, "permission_denied",
+                        "You do not have permission to do this", null, RequestIdFilter.current(request)));
     }
 
     @ExceptionHandler(Exception.class)
