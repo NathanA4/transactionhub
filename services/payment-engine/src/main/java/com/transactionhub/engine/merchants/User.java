@@ -62,6 +62,10 @@ public class User {
         return email.strip().toLowerCase(Locale.ROOT);
     }
 
+    public void changeRole(UserRole newRole) {
+        role = newRole;
+    }
+
     public UUID getId() {
         return id;
     }

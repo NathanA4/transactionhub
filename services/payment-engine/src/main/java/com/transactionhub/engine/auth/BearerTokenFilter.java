@@ -40,9 +40,12 @@ class BearerTokenFilter extends OncePerRequestFilter {
     }
 
     private static void signIn(AuthenticatedUser user, String token) {
+        List<SimpleGrantedAuthority> authorities = user.role().permissions().stream()
+                .map(permission -> new SimpleGrantedAuthority(permission.name()))
+                .toList();
         SecurityContext context = SecurityContextHolder.createEmptyContext();
         context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(
-                user, token, List.of(new SimpleGrantedAuthority("ROLE_" + user.role()))));
+                user, token, authorities));
         SecurityContextHolder.setContext(context);
     }
 }

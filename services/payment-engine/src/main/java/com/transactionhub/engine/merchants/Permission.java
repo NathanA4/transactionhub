@@ -1,0 +1,8 @@
+package com.transactionhub.engine.merchants;
+
+/** An action a role may be allowed to do. Endpoints check these, never role names. */
+public enum Permission {
+    MERCHANT_UPDATE,
+    USERS_READ,
+    USERS_MANAGE
+}

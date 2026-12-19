@@ -10,6 +10,7 @@ import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -71,6 +72,7 @@ class MerchantController {
     }
 
     @PatchMapping("/v1/merchant")
+    @PreAuthorize("hasAuthority('MERCHANT_UPDATE')")
     MerchantResponse update(
             @AuthenticationPrincipal AuthenticatedUser user, @Valid @RequestBody UpdateRequest request) {
         CurrencyCode currency = request.defaultCurrency() == null ? null : currency(request.defaultCurrency());

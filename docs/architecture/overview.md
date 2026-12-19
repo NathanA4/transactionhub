@@ -1,6 +1,6 @@
 # System Architecture
 
-TransactionHub is a sandbox payment processing platform. It is a **modular monolith** (the payment engine) with **separately deployed background workers** and a **gateway simulator** that stands in for external acquiring banks.
+TransactionHub is a sandbox payment processing platform. The payment engine handles requests, background workers take care of slower jobs and a gateway simulator plays the part of the banks.
 
 ## Components
 
@@ -37,14 +37,14 @@ sequenceDiagram
 
 ## Core Principles
 
-1. **PostgreSQL is the source of truth.** Kafka carries notifications of committed facts. A consumer can always re-derive state from the database.
-2. **Every financial effect is idempotent.** API requests are deduplicated by idempotency key, and events by event ID. Ledger postings carry a unique reference to the operation that caused them.
-3. **The ledger is append-only.** Corrections are compensating entries, and every journal entry balances to zero.
-4. **Money is integer minor units** (`long` cents plus an ISO 4217 currency). Floating point never touches an amount.
-5. **Uncertain outcomes are resolved, not retried.** After a gateway timeout, the payment's status is queried before any further charge attempt.
+- **Never charge twice.** If a request is sent again it returns the original result instead of taking another payment.
+- **Keep the full history.** Ledger entries are never edited or deleted. Mistakes are fixed by adding a new entry and the books always balance.
+- **Count money exactly.** Amounts are stored as whole numbers in the currency's smallest unit (like cents) so nothing is lost to rounding.
+- **Check before trying again.** If a gateway doesn't answer we find out what happened to the payment before charging again.
+- **Save first, then tell others.** A payment is saved before anyone is notified so a missed message never means a lost payment.
 
 ## Module Boundaries (payment engine)
 
 Packages under `com.transactionhub.engine` are organized by business capability, not by technical layer: `payments`, `ledger`, `idempotency`, `routing`, `events`, `webhooks`, `merchants`, `developer`, `reconciliation`, `risk`. Each module exposes a narrow service interface, and no module reads another module's tables directly.
 
-See [ADR-0001](../adr/0001-modular-monolith.md) for why this is a monolith rather than microservices.
+See [Design Decisions](../decisions.md) for the reasons behind how money and sign-in work.
