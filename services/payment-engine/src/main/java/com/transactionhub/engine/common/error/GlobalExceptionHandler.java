@@ -2,8 +2,10 @@ package com.transactionhub.engine.common.error;
 
 import com.transactionhub.engine.common.web.RequestIdFilter;
 import jakarta.servlet.http.HttpServletRequest;
+import java.util.Locale;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -39,6 +41,14 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                         "You do not have permission to do this", null, RequestIdFilter.current(request)));
     }
 
+    @ExceptionHandler(OptimisticLockingFailureException.class)
+    ResponseEntity<ApiError> handleConcurrentUpdate(HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(ApiError.of(ErrorType.INVALID_REQUEST, "concurrent_update",
+                        "This was changed by another request. Reload it and try again.", null,
+                        RequestIdFilter.current(request)));
+    }
+
     @ExceptionHandler(Exception.class)
     ResponseEntity<ApiError> handleUnexpected(Exception ex, HttpServletRequest request) {
         log.error("Unhandled exception", ex);
@@ -52,7 +62,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     protected ResponseEntity<Object> handleMethodArgumentNotValid(
             MethodArgumentNotValidException ex, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
         FieldError field = ex.getBindingResult().getFieldError();
-        String param = field != null ? field.getField() : null;
+        String param = field != null ? snakeCase(field.getField()) : null;
         String message = field != null ? param + " " + field.getDefaultMessage() : "Request validation failed";
         return ResponseEntity.badRequest()
                 .body(ApiError.of(ErrorType.INVALID_REQUEST, "parameter_invalid", message, param, requestId(request)));
@@ -74,6 +84,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         ErrorType type = status.is5xxServerError() ? ErrorType.API : ErrorType.INVALID_REQUEST;
         return ResponseEntity.status(status).headers(headers)
                 .body(ApiError.of(type, code, message, null, requestId(request)));
+    }
+
+    /** Reports parameters by their JSON name, not their Java name. */
+    private static String snakeCase(String name) {
+        return name.replaceAll("([a-z0-9])([A-Z])", "$1_$2").toLowerCase(Locale.ROOT);
     }
 
     private static String reason(HttpStatusCode status) {

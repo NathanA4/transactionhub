@@ -8,6 +8,7 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.UUID;
@@ -38,6 +39,10 @@ public class Merchant {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
+    @Version
+    @Column(nullable = false)
+    private long version;
+
     protected Merchant() {}
 
     public Merchant(String name, CurrencyCode defaultCurrency) {
@@ -45,6 +50,14 @@ public class Merchant {
         this.defaultCurrency = defaultCurrency;
         this.status = MerchantStatus.ACTIVE;
         this.createdAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
+    }
+
+    public void rename(String newName) {
+        name = newName.strip();
+    }
+
+    public void changeDefaultCurrency(CurrencyCode currency) {
+        defaultCurrency = currency;
     }
 
     public void suspend() {

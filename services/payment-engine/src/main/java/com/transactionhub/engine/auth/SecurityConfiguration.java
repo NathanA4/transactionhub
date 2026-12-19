@@ -43,7 +43,7 @@ class SecurityConfiguration {
                 .authorizeHttpRequests(requests -> requests
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers("/actuator/health/**", "/actuator/info").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/v1/auth/login").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/v1/auth/login", "/v1/merchants").permitAll()
                         .anyRequest().authenticated())
                 .addFilterBefore(
                         new BearerTokenFilter(authenticationService), UsernamePasswordAuthenticationFilter.class)

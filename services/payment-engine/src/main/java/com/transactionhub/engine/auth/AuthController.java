@@ -1,5 +1,6 @@
 package com.transactionhub.engine.auth;
 
+import com.transactionhub.engine.merchants.AuthenticatedUser;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import org.springframework.http.HttpStatus;
