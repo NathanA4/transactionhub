@@ -1,0 +1,90 @@
+package com.transactionhub.engine.payments;
+
+import com.transactionhub.engine.common.money.CurrencyCode;
+import com.transactionhub.engine.common.money.Money;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import jakarta.persistence.Version;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.Objects;
+import java.util.UUID;
+import org.hibernate.annotations.UuidGenerator;
+
+/** One payment a merchant wants to collect. The amount and currency never change after creation. */
+@Entity
+@Table(name = "payment_intents")
+public class PaymentIntent {
+
+    @Id
+    @GeneratedValue
+    @UuidGenerator(style = UuidGenerator.Style.VERSION_7)
+    private UUID id;
+
+    @Column(name = "merchant_id", nullable = false, updatable = false)
+    private UUID merchantId;
+
+    @Column(nullable = false, updatable = false)
+    private long amount;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, updatable = false, length = 3)
+    private CurrencyCode currency;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 30)
+    private PaymentIntentStatus status;
+
+    @Column(length = 500)
+    private String description;
+
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private Instant createdAt;
+
+    @Version
+    @Column(nullable = false)
+    private long version;
+
+    protected PaymentIntent() {}
+
+    public PaymentIntent(UUID merchantId, Money amount, String description) {
+        if (!amount.isPositive()) {
+            throw new IllegalArgumentException("Payment amount must be positive: " + amount);
+        }
+        this.merchantId = Objects.requireNonNull(merchantId, "merchantId");
+        this.amount = amount.minorUnits();
+        this.currency = amount.currency();
+        this.status = PaymentIntentStatus.REQUIRES_CONFIRMATION;
+        this.description = description == null || description.isBlank() ? null : description.strip();
+        this.createdAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
+    }
+
+    public UUID getId() {
+        return id;
+    }
+
+    public UUID getMerchantId() {
+        return merchantId;
+    }
+
+    public Money getAmount() {
+        return new Money(amount, currency);
+    }
+
+    public PaymentIntentStatus getStatus() {
+        return status;
+    }
+
+    public String getDescription() {
+        return description;
+    }
+
+    public Instant getCreatedAt() {
+        return createdAt;
+    }
+}
