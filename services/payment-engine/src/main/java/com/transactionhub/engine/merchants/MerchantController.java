@@ -1,7 +1,7 @@
 package com.transactionhub.engine.merchants;
 
-import com.transactionhub.engine.common.error.ApiException;
 import com.transactionhub.engine.common.money.CurrencyCode;
+import com.transactionhub.engine.common.web.CurrencyParameter;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -60,8 +60,9 @@ class MerchantController {
     @PostMapping("/v1/merchants")
     @ResponseStatus(HttpStatus.CREATED)
     SignUpResponse signUp(@Valid @RequestBody SignUpRequest request) {
-        User owner = merchantService.signUp(request.businessName(), currency(request.defaultCurrency()),
-                request.fullName(), request.email(), request.password());
+        User owner = merchantService.signUp(request.businessName(),
+                CurrencyParameter.parse(request.defaultCurrency(), "default_currency"), request.fullName(),
+                request.email(), request.password());
         return new SignUpResponse(MerchantResponse.from(owner.getMerchant()), AuthenticatedUser.from(owner));
     }
 
@@ -75,15 +76,9 @@ class MerchantController {
     @PreAuthorize("hasAuthority('MERCHANT_UPDATE')")
     MerchantResponse update(
             @AuthenticationPrincipal AuthenticatedUser user, @Valid @RequestBody UpdateRequest request) {
-        CurrencyCode currency = request.defaultCurrency() == null ? null : currency(request.defaultCurrency());
+        CurrencyCode currency = request.defaultCurrency() == null
+                ? null
+                : CurrencyParameter.parse(request.defaultCurrency(), "default_currency");
         return MerchantResponse.from(merchantService.update(user.merchantId(), request.name(), currency));
-    }
-
-    private static CurrencyCode currency(String code) {
-        try {
-            return CurrencyCode.parse(code);
-        } catch (IllegalArgumentException ex) {
-            throw ApiException.invalid("currency_unsupported", ex.getMessage(), "default_currency");
-        }
     }
 }

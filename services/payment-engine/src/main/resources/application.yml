@@ -14,6 +14,8 @@ spring:
       hibernate.jdbc.time_zone: UTC
   jackson:
     property-naming-strategy: SNAKE_CASE
+    deserialization:
+      accept-float-as-int: false
   lifecycle:
     timeout-per-shutdown-phase: 20s
 

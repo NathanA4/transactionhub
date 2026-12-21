@@ -4,5 +4,7 @@ package com.transactionhub.engine.merchants;
 public enum Permission {
     MERCHANT_UPDATE,
     USERS_READ,
-    USERS_MANAGE
+    USERS_MANAGE,
+    PAYMENTS_READ,
+    PAYMENTS_CREATE
 }
