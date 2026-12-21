@@ -115,6 +115,9 @@ class MerchantAccountTest {
         signUp("Test Shop", "CAD", "not-an-email", PASSWORD)
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.param").value("email"));
+        signUp("Test\\u0000Shop", "CAD", email, PASSWORD)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.param").value("business_name"));
         signUp("  ", "CAD", email, PASSWORD)
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.param").value("business_name"));

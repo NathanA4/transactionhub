@@ -1,15 +1,18 @@
 package com.transactionhub.engine.payments;
 
+import com.transactionhub.engine.common.error.ApiException;
 import com.transactionhub.engine.common.money.CurrencyCode;
 import com.transactionhub.engine.common.money.Money;
 import com.transactionhub.engine.common.web.CurrencyParameter;
 import com.transactionhub.engine.merchants.AuthenticatedUser;
 import com.transactionhub.engine.merchants.MerchantService;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -19,6 +22,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -35,7 +39,7 @@ class PaymentIntentController {
     }
 
     /** The amount is in the currency's smallest unit. The currency defaults to the merchant's own. */
-    record CreateRequest(@NotNull @Positive Long amount, String currency, @Size(max = 500) String description) {}
+    record CreateRequest(@NotNull @Positive @Max(PaymentIntent.MAX_AMOUNT) Long amount, String currency, @Size(max = 500) String description) {}
 
     record PaymentIntentResponse(UUID id, long amount, CurrencyCode currency, PaymentIntentStatus status,
             String description, Instant createdAt) {
@@ -45,6 +49,22 @@ class PaymentIntentController {
                     payment.getAmount().currency(), payment.getStatus(), payment.getDescription(),
                     payment.getCreatedAt());
         }
+    }
+
+    record PaymentIntentList(List<PaymentIntentResponse> data, boolean hasMore) {}
+
+    private static final int MAX_PAGE_SIZE = 100;
+
+    @GetMapping
+    @PreAuthorize("hasAuthority('PAYMENTS_READ')")
+    PaymentIntentList list(@AuthenticationPrincipal AuthenticatedUser user,
+            @RequestParam(defaultValue = "10") int limit,
+            @RequestParam(name = "starting_after", required = false) UUID startingAfter) {
+        if (limit < 1 || limit > MAX_PAGE_SIZE) {
+            throw ApiException.invalid("parameter_invalid", "limit must be between 1 and " + MAX_PAGE_SIZE, "limit");
+        }
+        PaymentIntentService.Page page = paymentIntents.list(user.merchantId(), limit, startingAfter);
+        return new PaymentIntentList(page.data().stream().map(PaymentIntentResponse::from).toList(), page.hasMore());
     }
 
     @PostMapping

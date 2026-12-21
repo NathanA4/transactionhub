@@ -16,6 +16,8 @@ spring:
     property-naming-strategy: SNAKE_CASE
     deserialization:
       accept-float-as-int: false
+      # A misspelled field such as "curency" is an error, never silently ignored.
+      fail-on-unknown-properties: true
   lifecycle:
     timeout-per-shutdown-phase: 20s
 

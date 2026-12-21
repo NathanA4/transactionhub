@@ -80,6 +80,15 @@ class PaymentIntentTest {
     }
 
     @Test
+    void rejectsAnAmountAboveTheLimit() {
+        assertThatThrownBy(() -> service.create(merchantId, new Money(PaymentIntent.MAX_AMOUNT + 1, CurrencyCode.CAD), null))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> insert(PaymentIntent.MAX_AMOUNT + 1, "SUCCEEDED"))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("payment_intents_amount_max");
+    }
+
+    @Test
     void databaseRejectsAnAmountThatIsNotPositive() {
         assertThatThrownBy(() -> insert(0, "SUCCEEDED"))
                 .isInstanceOf(DataIntegrityViolationException.class)

@@ -21,6 +21,9 @@ import org.hibernate.annotations.UuidGenerator;
 @Table(name = "payment_intents")
 public class PaymentIntent {
 
+    /** 999,999.99 in a two-decimal currency. Matches the payment_intents_amount_max constraint. */
+    public static final long MAX_AMOUNT = 99_999_999;
+
     @Id
     @GeneratedValue
     @UuidGenerator(style = UuidGenerator.Style.VERSION_7)
@@ -53,8 +56,8 @@ public class PaymentIntent {
     protected PaymentIntent() {}
 
     public PaymentIntent(UUID merchantId, Money amount, String description) {
-        if (!amount.isPositive()) {
-            throw new IllegalArgumentException("Payment amount must be positive: " + amount);
+        if (!amount.isPositive() || amount.minorUnits() > MAX_AMOUNT) {
+            throw new IllegalArgumentException("Payment amount must be between 1 and " + MAX_AMOUNT + ": " + amount);
         }
         this.merchantId = Objects.requireNonNull(merchantId, "merchantId");
         this.amount = amount.minorUnits();

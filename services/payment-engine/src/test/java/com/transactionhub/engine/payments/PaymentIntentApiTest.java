@@ -20,6 +20,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -84,9 +85,36 @@ class PaymentIntentApiTest {
                 .andExpect(jsonPath("$.error.param").value(param));
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"10.5", "true", "\"ten\"", "99999999999999999999"})
+    void wrongTypeOfAmountNamesTheField(String amount) throws Exception {
+        create("{\"amount\": %s}".formatted(amount))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("parameter_invalid"))
+                .andExpect(jsonPath("$.error.param").value("amount"));
+    }
+
     @Test
-    void rejectsAFractionalAmountInsteadOfRoundingIt() throws Exception {
-        create("{\"amount\": 10.5}").andExpect(status().isBadRequest());
+    void misspelledFieldIsRejectedInsteadOfIgnored() throws Exception {
+        create("{\"amount\": 100, \"curency\": \"USD\"}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("parameter_unknown"))
+                .andExpect(jsonPath("$.error.param").value("curency"));
+    }
+
+    @Test
+    void amountAboveTheLimitIsRejected() throws Exception {
+        create("{\"amount\": 100000000}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.param").value("amount"));
+        create("{\"amount\": 99999999}").andExpect(status().isCreated());
+    }
+
+    @Test
+    void nulCharacterIsAClientErrorNotAServerError() throws Exception {
+        create("{\"amount\": 100, \"description\": \"a\\u0000b\"}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.param").value("description"));
     }
 
     @Test
