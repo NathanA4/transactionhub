@@ -12,21 +12,28 @@ import tools.jackson.databind.module.SimpleModule;
 @Configuration(proxyBeanMethods = false)
 class JsonConfiguration {
 
-    /** PostgreSQL cannot store the NUL character, so text containing it is rejected as soon as it arrives. */
+    /**
+     * Rejects invisible control characters in text as soon as it arrives. They make names look identical when they
+     * are not, and PostgreSQL cannot store NUL at all. Tabs and line breaks are allowed.
+     */
     @Bean
-    JacksonModule rejectNulCharacters() {
-        return new SimpleModule("reject-nul-characters").addDeserializer(String.class, new NoNulStrings());
+    JacksonModule rejectControlCharacters() {
+        return new SimpleModule("reject-control-characters").addDeserializer(String.class, new PlainText());
     }
 
-    static final class NoNulStrings extends StringDeserializer {
+    static final class PlainText extends StringDeserializer {
 
         @Override
         public String deserialize(JsonParser parser, DeserializationContext context) {
             String value = super.deserialize(parser, context);
-            if (value != null && value.indexOf('\0') >= 0) {
-                throw InvalidFormatException.from(parser, "Text must not contain NUL characters", value, String.class);
+            if (value != null && value.chars().anyMatch(PlainText::isForbidden)) {
+                throw InvalidFormatException.from(parser, "Text must not contain control characters", value, String.class);
             }
             return value;
+        }
+
+        private static boolean isForbidden(int c) {
+            return Character.isISOControl(c) && c != '\t' && c != '\n' && c != '\r';
         }
     }
 }

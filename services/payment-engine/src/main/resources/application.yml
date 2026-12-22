@@ -18,6 +18,17 @@ spring:
       accept-float-as-int: false
       # A misspelled field such as "curency" is an error, never silently ignored.
       fail-on-unknown-properties: true
+      # {"amount": 100} followed by more text is a malformed request.
+      fail-on-trailing-tokens: true
+    read:
+      # {"amount": 100, "amount": 999} must not quietly keep the second value.
+      strict-duplicate-detection: true
+    factory:
+      constraints:
+        read:
+          max-document-length: 65536
+          max-nesting-depth: 32
+          max-string-length: 10000
   lifecycle:
     timeout-per-shutdown-phase: 20s
 

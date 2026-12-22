@@ -111,6 +111,36 @@ class PaymentIntentApiTest {
     }
 
     @Test
+    void fieldSentTwiceIsRejectedInsteadOfKeepingOneValue() throws Exception {
+        create("{\"amount\": 100, \"amount\": 99999}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("parameter_duplicate"))
+                .andExpect(jsonPath("$.error.param").value("amount"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"{\"amount\": 100} {\"amount\": 5}", "{\"amount\": 100} extra"})
+    void textAfterTheJsonIsRejected(String body) throws Exception {
+        create(body).andExpect(status().isBadRequest()).andExpect(jsonPath("$.error.code").value("invalid_request"));
+    }
+
+    @Test
+    void deeplyNestedJsonIsRejected() throws Exception {
+        create("{\"amount\": 100, \"x\": " + "[".repeat(50) + "]".repeat(50) + "}")
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void invisibleControlCharactersAreRejectedButLineBreaksAreAllowed() throws Exception {
+        create("{\"amount\": 100, \"description\": \"Gift\\u0007card\"}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.param").value("description"));
+        create("{\"amount\": 100, \"description\": \"Line one\\nLine two\"}")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.description").value("Line one\nLine two"));
+    }
+
+    @Test
     void nulCharacterIsAClientErrorNotAServerError() throws Exception {
         create("{\"amount\": 100, \"description\": \"a\\u0000b\"}")
                 .andExpect(status().isBadRequest())

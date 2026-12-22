@@ -4,6 +4,8 @@ import com.transactionhub.engine.common.web.RequestIdFilter;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
 import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.OptimisticLockingFailureException;
@@ -23,6 +25,7 @@ import org.springframework.web.context.request.NativeWebRequest;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 import tools.jackson.core.JacksonException;
+import tools.jackson.core.exc.StreamReadException;
 import tools.jackson.databind.exc.UnrecognizedPropertyException;
 
 /**
@@ -33,6 +36,8 @@ import tools.jackson.databind.exc.UnrecognizedPropertyException;
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+    private static final Pattern DUPLICATE_FIELD = Pattern.compile("^Duplicate Object property \"([^\"]+)\"");
 
     @ExceptionHandler(ApiException.class)
     ResponseEntity<ApiError> handleApiException(ApiException ex, HttpServletRequest request) {
@@ -81,6 +86,13 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         if (ex.getMostSpecificCause() instanceof UnrecognizedPropertyException unknown) {
             String param = unknown.getPropertyName();
             return invalidParameter("parameter_unknown", "Unknown parameter: " + param, param, request);
+        }
+        if (ex.getMostSpecificCause() instanceof StreamReadException read && read.getOriginalMessage() != null) {
+            Matcher duplicate = DUPLICATE_FIELD.matcher(read.getOriginalMessage());
+            if (duplicate.find()) {
+                String param = duplicate.group(1);
+                return invalidParameter("parameter_duplicate", "Parameter sent more than once: " + param, param, request);
+            }
         }
         if (ex.getMostSpecificCause() instanceof JacksonException jackson && !jackson.getPath().isEmpty()) {
             List<JacksonException.Reference> path = jackson.getPath();
