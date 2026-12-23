@@ -1,0 +1,31 @@
+spring:
+  application:
+    name: transactionhub-gateway-simulator
+  jackson:
+    property-naming-strategy: SNAKE_CASE
+    deserialization:
+      accept-float-as-int: false
+      fail-on-unknown-properties: true
+  # The timeout card holds a request open on purpose. Virtual threads make that cheap.
+  threads:
+    virtual:
+      enabled: true
+
+server:
+  port: ${SERVER_PORT:8090}
+  error:
+    include-stacktrace: never
+    include-message: never
+
+simulator:
+  name: ${SIMULATOR_NAME:Simulated Gateway}
+  processing-delay: 150ms
+  slow-delay: 3s
+  # Longer than the payment engine waits, so the engine sees a timeout.
+  timeout-delay: 35s
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

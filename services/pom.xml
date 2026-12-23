@@ -44,5 +44,6 @@
 
     <modules>
         <module>payment-engine</module>
+        <module>gateway-simulator</module>
     </modules>
 </project>
