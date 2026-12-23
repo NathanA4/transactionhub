@@ -1,5 +1,7 @@
 package com.transactionhub.engine.payments;
 
+import com.transactionhub.engine.common.error.ApiException;
+import com.transactionhub.engine.common.error.ErrorType;
 import com.transactionhub.engine.common.money.CurrencyCode;
 import com.transactionhub.engine.common.money.Money;
 import jakarta.persistence.Column;
@@ -15,6 +17,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.Objects;
 import java.util.UUID;
 import org.hibernate.annotations.UuidGenerator;
+import org.springframework.http.HttpStatus;
 
 /** One payment a merchant wants to collect. The amount and currency never change after creation. */
 @Entity
@@ -65,6 +68,19 @@ public class PaymentIntent {
         this.status = PaymentIntentStatus.REQUIRES_CONFIRMATION;
         this.description = description == null || description.isBlank() ? null : description.strip();
         this.createdAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
+    }
+
+    /**
+     * Moves the payment to its next status. A move the state machine does not allow is a conflict, because the
+     * payment is in the wrong status for what was asked. The version column makes two requests that both read
+     * the old status unable to both apply their move.
+     */
+    public void transitionTo(PaymentIntentStatus next) {
+        if (!status.canMoveTo(next)) {
+            throw new ApiException(HttpStatus.CONFLICT, ErrorType.INVALID_REQUEST, "payment_intent_unexpected_state",
+                    "This payment is " + status + " and cannot become " + next, null);
+        }
+        status = next;
     }
 
     public UUID getId() {

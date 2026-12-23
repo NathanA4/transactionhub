@@ -19,6 +19,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.transaction.annotation.Transactional;
 
 @IntegrationTest
@@ -30,6 +31,9 @@ class PaymentIntentTest {
 
     @Autowired
     private MerchantRepository merchants;
+
+    @Autowired
+    private PaymentIntentRepository paymentIntents;
 
     @Autowired
     private EntityManager entityManager;
@@ -56,6 +60,24 @@ class PaymentIntentTest {
         assertThat(found.getStatus()).isEqualTo(PaymentIntentStatus.REQUIRES_CONFIRMATION);
         assertThat(found.getDescription()).isEqualTo("Coffee beans");
         assertThat(found.getCreatedAt()).isEqualTo(saved.getCreatedAt());
+    }
+
+    @Test
+    void twoRequestsWorkingFromTheSameOldStatusCannotBothWin() {
+        UUID id = create(new Money(100, CurrencyCode.CAD), null).getId();
+        PaymentIntent first = paymentIntents.findById(id).orElseThrow();
+        entityManager.detach(first);
+        PaymentIntent second = paymentIntents.findById(id).orElseThrow();
+        entityManager.detach(second);
+
+        first.transitionTo(PaymentIntentStatus.CANCELED);
+        paymentIntents.saveAndFlush(first);
+        second.transitionTo(PaymentIntentStatus.PROCESSING);
+
+        assertThatThrownBy(() -> paymentIntents.saveAndFlush(second))
+                .isInstanceOf(ObjectOptimisticLockingFailureException.class);
+        entityManager.clear();
+        assertThat(service.get(merchantId, id).getStatus()).isEqualTo(PaymentIntentStatus.CANCELED);
     }
 
     @Test
