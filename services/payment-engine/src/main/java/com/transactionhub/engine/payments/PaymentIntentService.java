@@ -36,6 +36,17 @@ public class PaymentIntentService {
         return new Page(hasMore ? rows.subList(0, limit) : rows, hasMore);
     }
 
+    /**
+     * The version check turns a cancel that races another change into a 409 instead of a lost update. Flushing
+     * here makes that happen inside this call, not after the response has been sent.
+     */
+    @Transactional
+    public PaymentIntent cancel(UUID merchantId, UUID paymentIntentId, CancellationReason reason) {
+        PaymentIntent payment = get(merchantId, paymentIntentId);
+        payment.cancel(reason);
+        return paymentIntents.saveAndFlush(payment);
+    }
+
     @Transactional(readOnly = true)
     public List<PaymentStatusChange> history(UUID merchantId, UUID paymentIntentId) {
         return List.copyOf(get(merchantId, paymentIntentId).getHistory());

@@ -42,12 +42,12 @@ class PaymentIntentController {
     record CreateRequest(@NotNull @Positive @Max(PaymentIntent.MAX_AMOUNT) Long amount, String currency, @Size(max = 500) String description) {}
 
     record PaymentIntentResponse(UUID id, long amount, CurrencyCode currency, PaymentIntentStatus status,
-            String description, Instant createdAt) {
+            String description, CancellationReason cancellationReason, Instant canceledAt, Instant createdAt) {
 
         static PaymentIntentResponse from(PaymentIntent payment) {
             return new PaymentIntentResponse(payment.getId(), payment.getAmount().minorUnits(),
                     payment.getAmount().currency(), payment.getStatus(), payment.getDescription(),
-                    payment.getCreatedAt());
+                    payment.getCancellationReason(), payment.getCanceledAt(), payment.getCreatedAt());
         }
     }
 
@@ -77,6 +77,17 @@ class PaymentIntentController {
                 : CurrencyParameter.parse(request.currency(), "currency");
         return PaymentIntentResponse.from(paymentIntents.create(
                 user.merchantId(), new Money(request.amount(), currency), request.description()));
+    }
+
+    record CancelRequest(CancellationReason cancellationReason) {}
+
+    /** The body is optional. Send {"cancellation_reason": "DUPLICATE"} to record why. */
+    @PostMapping("/{id}/cancel")
+    @PreAuthorize("hasAuthority('PAYMENTS_CANCEL')")
+    PaymentIntentResponse cancel(@AuthenticationPrincipal AuthenticatedUser user, @PathVariable UUID id,
+            @RequestBody(required = false) CancelRequest request) {
+        CancellationReason reason = request == null ? null : request.cancellationReason();
+        return PaymentIntentResponse.from(paymentIntents.cancel(user.merchantId(), id, reason));
     }
 
     record StatusChangeResponse(int sequence, PaymentIntentStatus fromStatus, PaymentIntentStatus toStatus,

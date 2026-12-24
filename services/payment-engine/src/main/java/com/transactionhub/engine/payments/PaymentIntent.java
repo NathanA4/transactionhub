@@ -58,6 +58,13 @@ public class PaymentIntent {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
+    @Column(name = "canceled_at")
+    private Instant canceledAt;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "cancellation_reason", length = 30)
+    private CancellationReason cancellationReason;
+
     @Version
     @Column(nullable = false)
     private long version;
@@ -97,6 +104,13 @@ public class PaymentIntent {
         record(previous, next, Instant.now().truncatedTo(ChronoUnit.MICROS));
     }
 
+    /** Only a payment that has not been collected yet can be canceled. The state machine decides which. */
+    public void cancel(CancellationReason reason) {
+        transitionTo(PaymentIntentStatus.CANCELED);
+        canceledAt = history.get(history.size() - 1).getChangedAt();
+        cancellationReason = reason;
+    }
+
     private void record(PaymentIntentStatus from, PaymentIntentStatus to, Instant at) {
         history.add(new PaymentStatusChange(this, history.size() + 1, from, to, at));
     }
@@ -124,6 +138,14 @@ public class PaymentIntent {
 
     public String getDescription() {
         return description;
+    }
+
+    public Instant getCanceledAt() {
+        return canceledAt;
+    }
+
+    public CancellationReason getCancellationReason() {
+        return cancellationReason;
     }
 
     public Instant getCreatedAt() {

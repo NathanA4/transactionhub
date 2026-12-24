@@ -1,6 +1,7 @@
 package com.transactionhub.engine.merchants;
 
 import static com.transactionhub.engine.merchants.Permission.MERCHANT_UPDATE;
+import static com.transactionhub.engine.merchants.Permission.PAYMENTS_CANCEL;
 import static com.transactionhub.engine.merchants.Permission.PAYMENTS_CREATE;
 import static com.transactionhub.engine.merchants.Permission.PAYMENTS_READ;
 import static com.transactionhub.engine.merchants.Permission.USERS_MANAGE;
@@ -10,9 +11,9 @@ import java.util.Set;
 
 /** What a user may do within their own merchant. */
 public enum UserRole {
-    OWNER(MERCHANT_UPDATE, USERS_READ, USERS_MANAGE, PAYMENTS_READ, PAYMENTS_CREATE),
-    ADMIN(MERCHANT_UPDATE, USERS_READ, PAYMENTS_READ, PAYMENTS_CREATE),
-    DEVELOPER(USERS_READ, PAYMENTS_READ, PAYMENTS_CREATE),
+    OWNER(MERCHANT_UPDATE, USERS_READ, USERS_MANAGE, PAYMENTS_READ, PAYMENTS_CREATE, PAYMENTS_CANCEL),
+    ADMIN(MERCHANT_UPDATE, USERS_READ, PAYMENTS_READ, PAYMENTS_CREATE, PAYMENTS_CANCEL),
+    DEVELOPER(USERS_READ, PAYMENTS_READ, PAYMENTS_CREATE, PAYMENTS_CANCEL),
     VIEWER(PAYMENTS_READ);
 
     private final Set<Permission> permissions;

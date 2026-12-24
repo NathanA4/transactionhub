@@ -6,5 +6,6 @@ public enum Permission {
     USERS_READ,
     USERS_MANAGE,
     PAYMENTS_READ,
-    PAYMENTS_CREATE
+    PAYMENTS_CREATE,
+    PAYMENTS_CANCEL
 }
