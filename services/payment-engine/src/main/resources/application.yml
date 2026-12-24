@@ -46,6 +46,9 @@ server:
 transactionhub:
   auth:
     session-ttl: 12h
+  payments:
+    expiry-sweep-interval: 1m
+    expiry-batch-size: 100
 
 management:
   endpoints:

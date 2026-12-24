@@ -15,6 +15,7 @@ import jakarta.persistence.OneToMany;
 import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -32,6 +33,12 @@ public class PaymentIntent {
 
     /** 999,999.99 in a two-decimal currency. Matches the payment_intents_amount_max constraint. */
     public static final long MAX_AMOUNT = 99_999_999;
+
+    /** How long a new payment waits to be confirmed. */
+    public static final Duration CONFIRMATION_WINDOW = Duration.ofHours(24);
+
+    /** How long an approved payment waits to be captured. */
+    public static final Duration CAPTURE_WINDOW = Duration.ofDays(7);
 
     @Id
     @GeneratedValue
@@ -57,6 +64,10 @@ public class PaymentIntent {
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
+
+    // Only set while the payment is waiting on the merchant. Cleared when it moves on.
+    @Column(name = "expires_at")
+    private Instant expiresAt;
 
     @Column(name = "canceled_at")
     private Instant canceledAt;
@@ -86,6 +97,7 @@ public class PaymentIntent {
         this.status = PaymentIntentStatus.REQUIRES_CONFIRMATION;
         this.description = description == null || description.isBlank() ? null : description.strip();
         this.createdAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
+        this.expiresAt = createdAt.plus(CONFIRMATION_WINDOW);
         record(null, status, createdAt);
     }
 
@@ -100,8 +112,10 @@ public class PaymentIntent {
                     "This payment is " + status + " and cannot become " + next, null);
         }
         PaymentIntentStatus previous = status;
+        Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
         status = next;
-        record(previous, next, Instant.now().truncatedTo(ChronoUnit.MICROS));
+        expiresAt = next == PaymentIntentStatus.REQUIRES_CAPTURE ? now.plus(CAPTURE_WINDOW) : null;
+        record(previous, next, now);
     }
 
     /** Only a payment that has not been collected yet can be canceled. The state machine decides which. */
@@ -109,6 +123,17 @@ public class PaymentIntent {
         transitionTo(PaymentIntentStatus.CANCELED);
         canceledAt = history.get(history.size() - 1).getChangedAt();
         cancellationReason = reason;
+    }
+
+    public boolean isDueForExpiry(Instant now) {
+        return expiresAt != null && !now.isBefore(expiresAt);
+    }
+
+    public void expire(Instant now) {
+        if (!isDueForExpiry(now)) {
+            throw new IllegalStateException("Payment intent " + id + " is not due to expire yet");
+        }
+        transitionTo(PaymentIntentStatus.EXPIRED);
     }
 
     private void record(PaymentIntentStatus from, PaymentIntentStatus to, Instant at) {
@@ -138,6 +163,10 @@ public class PaymentIntent {
 
     public String getDescription() {
         return description;
+    }
+
+    public Instant getExpiresAt() {
+        return expiresAt;
     }
 
     public Instant getCanceledAt() {

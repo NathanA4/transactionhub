@@ -1,10 +1,12 @@
 package com.transactionhub.engine.payments;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
 
 public interface PaymentIntentRepository extends JpaRepository<PaymentIntent, UUID> {
 
@@ -15,4 +17,8 @@ public interface PaymentIntentRepository extends JpaRepository<PaymentIntent, UU
     List<PaymentIntent> findByMerchantIdOrderByIdDesc(UUID merchantId, Limit limit);
 
     List<PaymentIntent> findByMerchantIdAndIdLessThanOrderByIdDesc(UUID merchantId, UUID startingAfter, Limit limit);
+
+    // Oldest deadline first, so a backlog clears in order.
+    @Query("select p.id from PaymentIntent p where p.expiresAt <= :now order by p.expiresAt")
+    List<UUID> findIdsDueForExpiry(Instant now, Limit limit);
 }

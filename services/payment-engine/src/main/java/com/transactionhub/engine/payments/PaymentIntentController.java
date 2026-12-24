@@ -42,12 +42,13 @@ class PaymentIntentController {
     record CreateRequest(@NotNull @Positive @Max(PaymentIntent.MAX_AMOUNT) Long amount, String currency, @Size(max = 500) String description) {}
 
     record PaymentIntentResponse(UUID id, long amount, CurrencyCode currency, PaymentIntentStatus status,
-            String description, CancellationReason cancellationReason, Instant canceledAt, Instant createdAt) {
+            String description, Instant expiresAt, CancellationReason cancellationReason, Instant canceledAt,
+            Instant createdAt) {
 
         static PaymentIntentResponse from(PaymentIntent payment) {
             return new PaymentIntentResponse(payment.getId(), payment.getAmount().minorUnits(),
                     payment.getAmount().currency(), payment.getStatus(), payment.getDescription(),
-                    payment.getCancellationReason(), payment.getCanceledAt(), payment.getCreatedAt());
+                    payment.getExpiresAt(), payment.getCancellationReason(), payment.getCanceledAt(), payment.getCreatedAt());
         }
     }
 
