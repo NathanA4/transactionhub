@@ -65,9 +65,12 @@ class PaymentIntentTest {
     @Test
     void twoRequestsWorkingFromTheSameOldStatusCannotBothWin() {
         UUID id = create(new Money(100, CurrencyCode.CAD), null).getId();
+        // Each copy is loaded with its history, as it would be inside its own request.
         PaymentIntent first = paymentIntents.findById(id).orElseThrow();
+        first.getHistory().size();
         entityManager.detach(first);
         PaymentIntent second = paymentIntents.findById(id).orElseThrow();
+        second.getHistory().size();
         entityManager.detach(second);
 
         first.transitionTo(PaymentIntentStatus.CANCELED);

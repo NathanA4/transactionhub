@@ -37,6 +37,11 @@ public class PaymentIntentService {
     }
 
     @Transactional(readOnly = true)
+    public List<PaymentStatusChange> history(UUID merchantId, UUID paymentIntentId) {
+        return List.copyOf(get(merchantId, paymentIntentId).getHistory());
+    }
+
+    @Transactional(readOnly = true)
     public PaymentIntent get(UUID merchantId, UUID paymentIntentId) {
         return paymentIntents.findByIdAndMerchantId(paymentIntentId, merchantId)
                 .orElseThrow(() -> ApiException.notFound("payment intent", paymentIntentId.toString()));

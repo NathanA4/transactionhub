@@ -4,16 +4,22 @@ import com.transactionhub.engine.common.error.ApiException;
 import com.transactionhub.engine.common.error.ErrorType;
 import com.transactionhub.engine.common.money.CurrencyCode;
 import com.transactionhub.engine.common.money.Money;
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.Id;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 import org.hibernate.annotations.UuidGenerator;
@@ -56,6 +62,11 @@ public class PaymentIntent {
     @Column(nullable = false)
     private long version;
 
+    // Saved together with the payment, so a status change is never stored without its history entry.
+    @OneToMany(mappedBy = "paymentIntent", cascade = {CascadeType.PERSIST, CascadeType.MERGE})
+    @OrderBy("sequence")
+    private List<PaymentStatusChange> history = new ArrayList<>();
+
     protected PaymentIntent() {}
 
     public PaymentIntent(UUID merchantId, Money amount, String description) {
@@ -68,6 +79,7 @@ public class PaymentIntent {
         this.status = PaymentIntentStatus.REQUIRES_CONFIRMATION;
         this.description = description == null || description.isBlank() ? null : description.strip();
         this.createdAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
+        record(null, status, createdAt);
     }
 
     /**
@@ -80,7 +92,18 @@ public class PaymentIntent {
             throw new ApiException(HttpStatus.CONFLICT, ErrorType.INVALID_REQUEST, "payment_intent_unexpected_state",
                     "This payment is " + status + " and cannot become " + next, null);
         }
+        PaymentIntentStatus previous = status;
         status = next;
+        record(previous, next, Instant.now().truncatedTo(ChronoUnit.MICROS));
+    }
+
+    private void record(PaymentIntentStatus from, PaymentIntentStatus to, Instant at) {
+        history.add(new PaymentStatusChange(this, history.size() + 1, from, to, at));
+    }
+
+    /** Oldest first, starting with the creation. */
+    public List<PaymentStatusChange> getHistory() {
+        return Collections.unmodifiableList(history);
     }
 
     public UUID getId() {

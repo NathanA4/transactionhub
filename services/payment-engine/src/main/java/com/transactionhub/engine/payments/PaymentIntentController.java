@@ -79,6 +79,21 @@ class PaymentIntentController {
                 user.merchantId(), new Money(request.amount(), currency), request.description()));
     }
 
+    record StatusChangeResponse(int sequence, PaymentIntentStatus fromStatus, PaymentIntentStatus toStatus,
+            Instant changedAt) {}
+
+    record StatusHistory(List<StatusChangeResponse> data) {}
+
+    /** Every status the payment has had, oldest first. */
+    @GetMapping("/{id}/history")
+    @PreAuthorize("hasAuthority('PAYMENTS_READ')")
+    StatusHistory history(@AuthenticationPrincipal AuthenticatedUser user, @PathVariable UUID id) {
+        return new StatusHistory(paymentIntents.history(user.merchantId(), id).stream()
+                .map(change -> new StatusChangeResponse(change.getSequence(), change.getFromStatus(),
+                        change.getToStatus(), change.getChangedAt()))
+                .toList());
+    }
+
     @GetMapping("/{id}")
     @PreAuthorize("hasAuthority('PAYMENTS_READ')")
     PaymentIntentResponse get(@AuthenticationPrincipal AuthenticatedUser user, @PathVariable UUID id) {
