@@ -46,6 +46,11 @@ server:
 transactionhub:
   auth:
     session-ttl: 12h
+  gateway:
+    base-url: ${GATEWAY_URL:http://localhost:8090}
+    connect-timeout: 2s
+    # The simulator's timeout card waits longer than this on purpose.
+    read-timeout: 10s
   payments:
     expiry-sweep-interval: 1m
     expiry-batch-size: 100
