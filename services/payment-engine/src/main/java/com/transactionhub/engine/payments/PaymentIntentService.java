@@ -1,25 +1,91 @@
 package com.transactionhub.engine.payments;
 
 import com.transactionhub.engine.common.error.ApiException;
+import com.transactionhub.engine.common.error.ErrorType;
 import com.transactionhub.engine.common.money.Money;
+import com.transactionhub.engine.gateway.GatewayAuthorization;
+import com.transactionhub.engine.gateway.GatewayClient;
+import com.transactionhub.engine.gateway.GatewayException;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.Consumer;
+import java.util.regex.Pattern;
 import org.springframework.data.domain.Limit;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
 public class PaymentIntentService {
 
-    private final PaymentIntentRepository paymentIntents;
+    /** Test card tokens only. Anything shaped like a card number is refused before it leaves this service. */
+    private static final Pattern TEST_TOKEN = Pattern.compile("^tok_[a-z0-9_]{1,36}$");
 
-    PaymentIntentService(PaymentIntentRepository paymentIntents) {
+    private final PaymentIntentRepository paymentIntents;
+    private final GatewayClient gateway;
+    private final TransactionTemplate transaction;
+
+    PaymentIntentService(PaymentIntentRepository paymentIntents, GatewayClient gateway,
+            TransactionTemplate transaction) {
         this.paymentIntents = paymentIntents;
+        this.gateway = gateway;
+        this.transaction = transaction;
     }
 
     @Transactional
     public PaymentIntent create(UUID merchantId, Money amount, String description) {
-        return paymentIntents.save(new PaymentIntent(merchantId, amount, description));
+        return create(merchantId, amount, description, CaptureMethod.AUTOMATIC);
+    }
+
+    @Transactional
+    public PaymentIntent create(UUID merchantId, Money amount, String description, CaptureMethod captureMethod) {
+        return paymentIntents.save(new PaymentIntent(merchantId, amount, description, captureMethod));
+    }
+
+    /**
+     * Sends the payment to the gateway. The payment is marked PROCESSING and saved before the call, so a second
+     * confirm of the same payment gets a 409 instead of a second authorization. No database transaction is held
+     * open while waiting on the gateway. If the gateway times out or is down the payment stays PROCESSING, since
+     * the gateway may still have decided.
+     */
+    public PaymentIntent confirm(UUID merchantId, UUID paymentIntentId, String paymentMethod) {
+        if (paymentMethod == null || !TEST_TOKEN.matcher(paymentMethod).matches()) {
+            throw ApiException.invalid("parameter_invalid",
+                    "payment_method must be a test card token such as tok_visa. Card numbers are never accepted.",
+                    "payment_method");
+        }
+        PaymentIntent started = transaction.execute(status -> {
+            PaymentIntent payment = get(merchantId, paymentIntentId);
+            payment.startConfirmation(paymentMethod);
+            return paymentIntents.saveAndFlush(payment);
+        });
+
+        GatewayAuthorization authorization;
+        try {
+            authorization = gateway.authorize(started.getId().toString(), started.getAmount().minorUnits(),
+                    started.getAmount().currency().name(), paymentMethod);
+        } catch (GatewayException ex) {
+            if (ex.kind() == GatewayException.Kind.REJECTED) {
+                String code = ex.code() == null ? "gateway_rejected" : ex.code();
+                return finish(merchantId, paymentIntentId, payment -> payment.decline(code));
+            }
+            throw ex.kind() == GatewayException.Kind.TIMEOUT
+                    ? new ApiException(HttpStatus.GATEWAY_TIMEOUT, ErrorType.API, "gateway_timeout",
+                            "The gateway did not answer in time. The payment is still processing.", null)
+                    : new ApiException(HttpStatus.SERVICE_UNAVAILABLE, ErrorType.API, "gateway_unavailable",
+                            "The gateway could not be reached. The payment is still processing.", null);
+        }
+        return finish(merchantId, paymentIntentId, payment -> payment.applyAuthorization(authorization));
+    }
+
+    private PaymentIntent finish(UUID merchantId, UUID paymentIntentId,
+            Consumer<PaymentIntent> change) {
+        return transaction.execute(status -> {
+            PaymentIntent payment = get(merchantId, paymentIntentId);
+            change.accept(payment);
+            return paymentIntents.saveAndFlush(payment);
+        });
     }
 
     public record Page(List<PaymentIntent> data, boolean hasMore) {}

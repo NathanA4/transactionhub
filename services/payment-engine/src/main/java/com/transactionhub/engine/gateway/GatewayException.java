@@ -15,7 +15,7 @@ public class GatewayException extends RuntimeException {
     private final Kind kind;
     private final String code;
 
-    GatewayException(Kind kind, String code, String message, Throwable cause) {
+    public GatewayException(Kind kind, String code, String message, Throwable cause) {
         super(message, cause);
         this.kind = kind;
         this.code = code;

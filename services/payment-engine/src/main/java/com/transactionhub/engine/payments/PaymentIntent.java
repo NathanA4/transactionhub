@@ -4,6 +4,7 @@ import com.transactionhub.engine.common.error.ApiException;
 import com.transactionhub.engine.common.error.ErrorType;
 import com.transactionhub.engine.common.money.CurrencyCode;
 import com.transactionhub.engine.common.money.Money;
+import com.transactionhub.engine.gateway.GatewayAuthorization;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -62,6 +63,19 @@ public class PaymentIntent {
     @Column(length = 500)
     private String description;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "capture_method", nullable = false, updatable = false, length = 10)
+    private CaptureMethod captureMethod;
+
+    @Column(name = "payment_method", length = 40)
+    private String paymentMethod;
+
+    @Column(name = "gateway_authorization_id", length = 100)
+    private String gatewayAuthorizationId;
+
+    @Column(name = "decline_code", length = 50)
+    private String declineCode;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -88,6 +102,10 @@ public class PaymentIntent {
     protected PaymentIntent() {}
 
     public PaymentIntent(UUID merchantId, Money amount, String description) {
+        this(merchantId, amount, description, CaptureMethod.AUTOMATIC);
+    }
+
+    public PaymentIntent(UUID merchantId, Money amount, String description, CaptureMethod captureMethod) {
         if (!amount.isPositive() || amount.minorUnits() > MAX_AMOUNT) {
             throw new IllegalArgumentException("Payment amount must be between 1 and " + MAX_AMOUNT + ": " + amount);
         }
@@ -95,6 +113,7 @@ public class PaymentIntent {
         this.amount = amount.minorUnits();
         this.currency = amount.currency();
         this.status = PaymentIntentStatus.REQUIRES_CONFIRMATION;
+        this.captureMethod = Objects.requireNonNull(captureMethod, "captureMethod");
         this.description = description == null || description.isBlank() ? null : description.strip();
         this.createdAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
         this.expiresAt = createdAt.plus(CONFIRMATION_WINDOW);
@@ -123,6 +142,34 @@ public class PaymentIntent {
         transitionTo(PaymentIntentStatus.CANCELED);
         canceledAt = history.get(history.size() - 1).getChangedAt();
         cancellationReason = reason;
+    }
+
+    /** Step one of confirming: the payment is about to go to the gateway with this test card token. */
+    public void startConfirmation(String paymentMethod) {
+        transitionTo(PaymentIntentStatus.PROCESSING);
+        this.paymentMethod = Objects.requireNonNull(paymentMethod, "paymentMethod");
+    }
+
+    /** Step two: the gateway decided. An approval is held or collected depending on the capture method. */
+    public void applyAuthorization(GatewayAuthorization authorization) {
+        gatewayAuthorizationId = authorization.id();
+        if (authorization.approved()) {
+            transitionTo(captureMethod == CaptureMethod.MANUAL
+                    ? PaymentIntentStatus.REQUIRES_CAPTURE
+                    : PaymentIntentStatus.SUCCEEDED);
+        } else {
+            decline(authorization.declineCode());
+        }
+    }
+
+    public void decline(String code) {
+        transitionTo(PaymentIntentStatus.DECLINED);
+        declineCode = code;
+    }
+
+    /** What could still be collected. Only an approved, uncaptured payment has anything to capture. */
+    public long getAmountCapturable() {
+        return status == PaymentIntentStatus.REQUIRES_CAPTURE ? amount : 0;
     }
 
     public boolean isDueForExpiry(Instant now) {
@@ -163,6 +210,22 @@ public class PaymentIntent {
 
     public String getDescription() {
         return description;
+    }
+
+    public CaptureMethod getCaptureMethod() {
+        return captureMethod;
+    }
+
+    public String getPaymentMethod() {
+        return paymentMethod;
+    }
+
+    public String getGatewayAuthorizationId() {
+        return gatewayAuthorizationId;
+    }
+
+    public String getDeclineCode() {
+        return declineCode;
     }
 
     public Instant getExpiresAt() {

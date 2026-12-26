@@ -39,16 +39,19 @@ class PaymentIntentController {
     }
 
     /** The amount is in the currency's smallest unit. The currency defaults to the merchant's own. */
-    record CreateRequest(@NotNull @Positive @Max(PaymentIntent.MAX_AMOUNT) Long amount, String currency, @Size(max = 500) String description) {}
+    record CreateRequest(@NotNull @Positive @Max(PaymentIntent.MAX_AMOUNT) Long amount, String currency,
+            @Size(max = 500) String description, CaptureMethod captureMethod) {}
 
     record PaymentIntentResponse(UUID id, long amount, CurrencyCode currency, PaymentIntentStatus status,
-            String description, Instant expiresAt, CancellationReason cancellationReason, Instant canceledAt,
-            Instant createdAt) {
+            String description, CaptureMethod captureMethod, long amountCapturable, String paymentMethod,
+            String gatewayAuthorizationId, String declineCode, Instant expiresAt,
+            CancellationReason cancellationReason, Instant canceledAt, Instant createdAt) {
 
         static PaymentIntentResponse from(PaymentIntent payment) {
             return new PaymentIntentResponse(payment.getId(), payment.getAmount().minorUnits(),
                     payment.getAmount().currency(), payment.getStatus(), payment.getDescription(),
-                    payment.getExpiresAt(), payment.getCancellationReason(), payment.getCanceledAt(), payment.getCreatedAt());
+                    payment.getCaptureMethod(), payment.getAmountCapturable(), payment.getPaymentMethod(),
+                    payment.getGatewayAuthorizationId(), payment.getDeclineCode(), payment.getExpiresAt(), payment.getCancellationReason(), payment.getCanceledAt(), payment.getCreatedAt());
         }
     }
 
@@ -77,7 +80,18 @@ class PaymentIntentController {
                 ? merchants.get(user.merchantId()).getDefaultCurrency()
                 : CurrencyParameter.parse(request.currency(), "currency");
         return PaymentIntentResponse.from(paymentIntents.create(
-                user.merchantId(), new Money(request.amount(), currency), request.description()));
+                user.merchantId(), new Money(request.amount(), currency), request.description(),
+                request.captureMethod() == null ? CaptureMethod.AUTOMATIC : request.captureMethod()));
+    }
+
+    record ConfirmRequest(String paymentMethod) {}
+
+    /** Authorizes the payment with a test card token, for example {"payment_method": "tok_visa"}. */
+    @PostMapping("/{id}/confirm")
+    @PreAuthorize("hasAuthority('PAYMENTS_CREATE')")
+    PaymentIntentResponse confirm(@AuthenticationPrincipal AuthenticatedUser user, @PathVariable UUID id,
+            @RequestBody ConfirmRequest request) {
+        return PaymentIntentResponse.from(paymentIntents.confirm(user.merchantId(), id, request.paymentMethod()));
     }
 
     record CancelRequest(CancellationReason cancellationReason) {}

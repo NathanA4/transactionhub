@@ -144,8 +144,9 @@ class PaymentIntentTest {
         // Only the waiting statuses carry a deadline.
         boolean waiting = status.equals("REQUIRES_CONFIRMATION") || status.equals("REQUIRES_CAPTURE");
         return jdbc.update("""
-                INSERT INTO payment_intents (id, merchant_id, amount, currency, status, created_at, expires_at, version)
-                VALUES (?, ?, ?, 'CAD', ?, now(), CASE WHEN ? THEN now() + INTERVAL '1 day' END, 0)
+                INSERT INTO payment_intents (id, merchant_id, amount, currency, status, capture_method, created_at,
+                        expires_at, version)
+                VALUES (?, ?, ?, 'CAD', ?, 'AUTOMATIC', now(), CASE WHEN ? THEN now() + INTERVAL '1 day' END, 0)
                 """, UUID.randomUUID(), merchantId, amount, status, waiting);
     }
 }
