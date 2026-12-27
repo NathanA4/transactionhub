@@ -73,8 +73,9 @@ public class PaymentIntent {
     @Column(name = "gateway_authorization_id", length = 100)
     private String gatewayAuthorizationId;
 
+    @Enumerated(EnumType.STRING)
     @Column(name = "decline_code", length = 50)
-    private String declineCode;
+    private DeclineCode declineCode;
 
     @Column(name = "amount_captured")
     private Long amountCaptured;
@@ -164,7 +165,7 @@ public class PaymentIntent {
     public void applyAuthorization(GatewayAuthorization authorization) {
         gatewayAuthorizationId = authorization.id();
         if (!authorization.approved()) {
-            decline(authorization.declineCode());
+            decline(DeclineCode.fromGateway(authorization.declineCode()));
         } else if (captureMethod == CaptureMethod.MANUAL) {
             transitionTo(PaymentIntentStatus.REQUIRES_CAPTURE);
         } else {
@@ -199,9 +200,9 @@ public class PaymentIntent {
                 message, null);
     }
 
-    public void decline(String code) {
+    public void decline(DeclineCode code) {
         transitionTo(PaymentIntentStatus.DECLINED);
-        declineCode = code;
+        declineCode = Objects.requireNonNull(code, "code");
     }
 
     /** What could still be collected. Only an approved, uncaptured payment has anything to capture. */
@@ -270,7 +271,8 @@ public class PaymentIntent {
         return capturedAt;
     }
 
-    public String getDeclineCode() {
+    /** Null unless the payment was declined. */
+    public DeclineCode getDeclineCode() {
         return declineCode;
     }
 

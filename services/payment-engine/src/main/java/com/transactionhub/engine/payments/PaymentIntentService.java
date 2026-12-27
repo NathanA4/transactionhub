@@ -10,6 +10,8 @@ import java.util.List;
 import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.regex.Pattern;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Limit;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -18,6 +20,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
 public class PaymentIntentService {
+
+    private static final Logger log = LoggerFactory.getLogger(PaymentIntentService.class);
 
     /** Test card tokens only. Anything shaped like a card number is refused before it leaves this service. */
     private static final Pattern TEST_TOKEN = Pattern.compile("^tok_[a-z0-9_]{1,36}$");
@@ -67,7 +71,9 @@ public class PaymentIntentService {
                     started.getAmount().currency().name(), paymentMethod);
         } catch (GatewayException ex) {
             if (ex.kind() == GatewayException.Kind.REJECTED) {
-                String code = ex.code() == null ? "gateway_rejected" : ex.code();
+                // The gateway refused the request itself. To the merchant that is still a declined payment.
+                DeclineCode code = DeclineCode.fromGateway(ex.code());
+                log.info("Payment intent {} declined, gateway rejected it with {}", paymentIntentId, ex.code());
                 return finish(merchantId, paymentIntentId, payment -> payment.decline(code));
             }
             throw ex.kind() == GatewayException.Kind.TIMEOUT
@@ -76,7 +82,13 @@ public class PaymentIntentService {
                     : new ApiException(HttpStatus.SERVICE_UNAVAILABLE, ErrorType.API, "gateway_unavailable",
                             "The gateway could not be reached. The payment is still processing.", null);
         }
-        return finish(merchantId, paymentIntentId, payment -> payment.applyAuthorization(authorization));
+        PaymentIntent finished = finish(merchantId, paymentIntentId,
+                payment -> payment.applyAuthorization(authorization));
+        if (finished.getDeclineCode() != null) {
+            // The card token is never logged, only what the gateway said.
+            log.info("Payment intent {} declined by the gateway with {}", paymentIntentId, authorization.declineCode());
+        }
+        return finished;
     }
 
     private PaymentIntent finish(UUID merchantId, UUID paymentIntentId,

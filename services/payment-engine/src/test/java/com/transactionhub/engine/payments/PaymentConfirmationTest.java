@@ -1,5 +1,6 @@
 package com.transactionhub.engine.payments;
 
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.never;
@@ -28,9 +29,11 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -55,6 +58,9 @@ class PaymentConfirmationTest {
 
     @Autowired
     private EntityManager entityManager;
+
+    @Autowired
+    private JdbcTemplate jdbc;
 
     @MockitoBean
     private GatewayClient gateway;
@@ -122,7 +128,7 @@ class PaymentConfirmationTest {
         confirm(id, "tok_insufficient_funds", UserRole.OWNER)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("DECLINED"))
-                .andExpect(jsonPath("$.decline_code").value("insufficient_funds"));
+                .andExpect(jsonPath("$.decline.code").value("insufficient_funds"));
     }
 
     @Test
@@ -133,7 +139,59 @@ class PaymentConfirmationTest {
 
         confirm(id, "tok_nope", UserRole.OWNER)
                 .andExpect(jsonPath("$.status").value("DECLINED"))
-                .andExpect(jsonPath("$.decline_code").value("unknown_test_card"));
+                .andExpect(jsonPath("$.decline.code").value("invalid_payment_method"))
+                .andExpect(jsonPath("$.decline.customer_can_retry").value(false));
+    }
+
+    @ParameterizedTest
+    @CsvSource(nullValues = "none", value = {
+        "card_declined, card_declined, true",
+        "insufficient_funds, insufficient_funds, true",
+        "expired_card, expired_card, true",
+        "none, generic_decline, true",
+        "something_new, generic_decline, true"
+    })
+    void everyGatewayDeclineGetsAClearReason(String gatewayCode, String code, boolean canRetry) throws Exception {
+        UUID id = newPayment(CaptureMethod.AUTOMATIC);
+        gatewayAnswers(GatewayAuthorization.Status.DECLINED, gatewayCode);
+
+        confirm(id, "tok_declined", UserRole.OWNER)
+                .andExpect(jsonPath("$.status").value("DECLINED"))
+                .andExpect(jsonPath("$.decline.code").value(code))
+                .andExpect(jsonPath("$.decline.message").isNotEmpty())
+                .andExpect(jsonPath("$.decline.customer_can_retry").value(canRetry))
+                .andExpect(jsonPath("$.amount_captured").doesNotExist());
+    }
+
+    @Test
+    void anApprovedPaymentHasNoDecline() throws Exception {
+        UUID id = newPayment(CaptureMethod.AUTOMATIC);
+        gatewayAnswers(GatewayAuthorization.Status.APPROVED, null);
+
+        confirm(id, "tok_visa", UserRole.OWNER).andExpect(jsonPath("$.decline").doesNotExist());
+    }
+
+    @Test
+    void theDatabaseRequiresAReasonForADecline() throws Exception {
+        UUID id = declinedPayment();
+
+        assertThatThrownBy(() -> jdbc.update("UPDATE payment_intents SET decline_code = NULL WHERE id = ?", id))
+                .hasMessageContaining("payment_intents_decline_needs_code");
+    }
+
+    @Test
+    void theDatabaseOnlyTakesOurOwnDeclineCodes() throws Exception {
+        UUID id = declinedPayment();
+
+        assertThatThrownBy(() -> jdbc.update("UPDATE payment_intents SET decline_code = 'card_declined' WHERE id = ?", id))
+                .hasMessageContaining("payment_intents_decline_code_valid");
+    }
+
+    private UUID declinedPayment() throws Exception {
+        UUID id = newPayment(CaptureMethod.AUTOMATIC);
+        gatewayAnswers(GatewayAuthorization.Status.DECLINED, "card_declined");
+        confirm(id, "tok_declined", UserRole.OWNER);
+        return id;
     }
 
     @ParameterizedTest
