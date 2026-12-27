@@ -76,6 +76,12 @@ public class PaymentIntent {
     @Column(name = "decline_code", length = 50)
     private String declineCode;
 
+    @Column(name = "amount_captured")
+    private Long amountCaptured;
+
+    @Column(name = "captured_at")
+    private Instant capturedAt;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -127,13 +133,17 @@ public class PaymentIntent {
      */
     public void transitionTo(PaymentIntentStatus next) {
         if (!status.canMoveTo(next)) {
-            throw new ApiException(HttpStatus.CONFLICT, ErrorType.INVALID_REQUEST, "payment_intent_unexpected_state",
-                    "This payment is " + status + " and cannot become " + next, null);
+            throw unexpectedState("This payment is " + status + " and cannot become " + next);
         }
         PaymentIntentStatus previous = status;
         Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
         status = next;
         expiresAt = next == PaymentIntentStatus.REQUIRES_CAPTURE ? now.plus(CAPTURE_WINDOW) : null;
+        if (next == PaymentIntentStatus.SUCCEEDED) {
+            // The whole amount unless a partial capture says otherwise.
+            amountCaptured = amount;
+            capturedAt = now;
+        }
         record(previous, next, now);
     }
 
@@ -153,13 +163,40 @@ public class PaymentIntent {
     /** Step two: the gateway decided. An approval is held or collected depending on the capture method. */
     public void applyAuthorization(GatewayAuthorization authorization) {
         gatewayAuthorizationId = authorization.id();
-        if (authorization.approved()) {
-            transitionTo(captureMethod == CaptureMethod.MANUAL
-                    ? PaymentIntentStatus.REQUIRES_CAPTURE
-                    : PaymentIntentStatus.SUCCEEDED);
-        } else {
+        if (!authorization.approved()) {
             decline(authorization.declineCode());
+        } else if (captureMethod == CaptureMethod.MANUAL) {
+            transitionTo(PaymentIntentStatus.REQUIRES_CAPTURE);
+        } else {
+            succeed(amount);
         }
+    }
+
+    /**
+     * Collects a held payment. Leave the amount out to take all of it. A smaller amount takes only that much and
+     * the rest is released: there is no second capture, the same way card gateways work.
+     */
+    public void capture(Long amountToCapture) {
+        // PROCESSING may also move to SUCCEEDED, but only the gateway's answer does that, never a capture.
+        if (status != PaymentIntentStatus.REQUIRES_CAPTURE) {
+            throw unexpectedState("This payment is " + status + " and cannot be captured");
+        }
+        long toCapture = amountToCapture == null ? amount : amountToCapture;
+        if (toCapture < 1 || toCapture > amount) {
+            throw ApiException.invalid("parameter_invalid",
+                    "amount_to_capture must be between 1 and " + amount, "amount_to_capture");
+        }
+        succeed(toCapture);
+    }
+
+    private void succeed(long captured) {
+        transitionTo(PaymentIntentStatus.SUCCEEDED);
+        amountCaptured = captured;
+    }
+
+    private static ApiException unexpectedState(String message) {
+        return new ApiException(HttpStatus.CONFLICT, ErrorType.INVALID_REQUEST, "payment_intent_unexpected_state",
+                message, null);
     }
 
     public void decline(String code) {
@@ -222,6 +259,15 @@ public class PaymentIntent {
 
     public String getGatewayAuthorizationId() {
         return gatewayAuthorizationId;
+    }
+
+    /** Null until the payment succeeds. */
+    public Long getAmountCaptured() {
+        return amountCaptured;
+    }
+
+    public Instant getCapturedAt() {
+        return capturedAt;
     }
 
     public String getDeclineCode() {

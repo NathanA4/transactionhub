@@ -108,14 +108,14 @@ class PaymentIntentTest {
     void rejectsAnAmountAboveTheLimit() {
         assertThatThrownBy(() -> service.create(merchantId, new Money(PaymentIntent.MAX_AMOUNT + 1, CurrencyCode.CAD), null))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> insert(PaymentIntent.MAX_AMOUNT + 1, "SUCCEEDED"))
+        assertThatThrownBy(() -> insert(PaymentIntent.MAX_AMOUNT + 1, "DECLINED"))
                 .isInstanceOf(DataIntegrityViolationException.class)
                 .hasMessageContaining("payment_intents_amount_max");
     }
 
     @Test
     void databaseRejectsAnAmountThatIsNotPositive() {
-        assertThatThrownBy(() -> insert(0, "SUCCEEDED"))
+        assertThatThrownBy(() -> insert(0, "DECLINED"))
                 .isInstanceOf(DataIntegrityViolationException.class)
                 .hasMessageContaining("payment_intents_amount_positive");
     }
@@ -143,10 +143,13 @@ class PaymentIntentTest {
     private int insert(long amount, String status) {
         // Only the waiting statuses carry a deadline.
         boolean waiting = status.equals("REQUIRES_CONFIRMATION") || status.equals("REQUIRES_CAPTURE");
+        // And only a succeeded one says what it captured.
+        boolean succeeded = status.equals("SUCCEEDED");
         return jdbc.update("""
                 INSERT INTO payment_intents (id, merchant_id, amount, currency, status, capture_method, created_at,
-                        expires_at, version)
-                VALUES (?, ?, ?, 'CAD', ?, 'AUTOMATIC', now(), CASE WHEN ? THEN now() + INTERVAL '1 day' END, 0)
-                """, UUID.randomUUID(), merchantId, amount, status, waiting);
+                        expires_at, amount_captured, captured_at, version)
+                VALUES (?, ?, ?, 'CAD', ?, 'AUTOMATIC', now(), CASE WHEN ? THEN now() + INTERVAL '1 day' END,
+                        CASE WHEN ? THEN ? END, CASE WHEN ? THEN now() END, 0)
+                """, UUID.randomUUID(), merchantId, amount, status, waiting, succeeded, amount, succeeded);
     }
 }

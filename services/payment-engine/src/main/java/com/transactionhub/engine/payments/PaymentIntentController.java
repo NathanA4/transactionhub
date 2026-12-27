@@ -44,14 +44,16 @@ class PaymentIntentController {
 
     record PaymentIntentResponse(UUID id, long amount, CurrencyCode currency, PaymentIntentStatus status,
             String description, CaptureMethod captureMethod, long amountCapturable, String paymentMethod,
-            String gatewayAuthorizationId, String declineCode, Instant expiresAt,
+            Long amountCaptured, Instant capturedAt, String gatewayAuthorizationId, String declineCode,
+            Instant expiresAt,
             CancellationReason cancellationReason, Instant canceledAt, Instant createdAt) {
 
         static PaymentIntentResponse from(PaymentIntent payment) {
             return new PaymentIntentResponse(payment.getId(), payment.getAmount().minorUnits(),
                     payment.getAmount().currency(), payment.getStatus(), payment.getDescription(),
                     payment.getCaptureMethod(), payment.getAmountCapturable(), payment.getPaymentMethod(),
-                    payment.getGatewayAuthorizationId(), payment.getDeclineCode(), payment.getExpiresAt(), payment.getCancellationReason(), payment.getCanceledAt(), payment.getCreatedAt());
+                    payment.getAmountCaptured(), payment.getCapturedAt(), payment.getGatewayAuthorizationId(),
+                    payment.getDeclineCode(), payment.getExpiresAt(), payment.getCancellationReason(), payment.getCanceledAt(), payment.getCreatedAt());
         }
     }
 
@@ -92,6 +94,17 @@ class PaymentIntentController {
     PaymentIntentResponse confirm(@AuthenticationPrincipal AuthenticatedUser user, @PathVariable UUID id,
             @RequestBody ConfirmRequest request) {
         return PaymentIntentResponse.from(paymentIntents.confirm(user.merchantId(), id, request.paymentMethod()));
+    }
+
+    record CaptureRequest(Long amountToCapture) {}
+
+    /** Collects a MANUAL payment the gateway approved. The body is optional: leave it out to capture everything. */
+    @PostMapping("/{id}/capture")
+    @PreAuthorize("hasAuthority('PAYMENTS_CAPTURE')")
+    PaymentIntentResponse capture(@AuthenticationPrincipal AuthenticatedUser user, @PathVariable UUID id,
+            @RequestBody(required = false) CaptureRequest request) {
+        Long amount = request == null ? null : request.amountToCapture();
+        return PaymentIntentResponse.from(paymentIntents.capture(user.merchantId(), id, amount));
     }
 
     record CancelRequest(CancellationReason cancellationReason) {}

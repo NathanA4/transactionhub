@@ -113,6 +113,14 @@ public class PaymentIntentService {
         return paymentIntents.saveAndFlush(payment);
     }
 
+    /** Same as cancel: the version check makes a capture that races the expiry job or a cancel a clean 409. */
+    @Transactional
+    public PaymentIntent capture(UUID merchantId, UUID paymentIntentId, Long amountToCapture) {
+        PaymentIntent payment = get(merchantId, paymentIntentId);
+        payment.capture(amountToCapture);
+        return paymentIntents.saveAndFlush(payment);
+    }
+
     @Transactional(readOnly = true)
     public List<PaymentStatusChange> history(UUID merchantId, UUID paymentIntentId) {
         return List.copyOf(get(merchantId, paymentIntentId).getHistory());
