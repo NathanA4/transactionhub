@@ -4,8 +4,6 @@ Engineered for every transaction.
 
 Distributed payment processing infrastructure featuring idempotent transactions, double-entry accounting, intelligent payment routing, and fault-tolerant event-driven architecture.
 
-> Sandbox only. TransactionHub uses synthetic data and simulated funds. It does not process real money, collect real card data, or connect to banking networks.
-
 ## Key Features
 
 - Payment intents with a formal state machine (authorize, capture, cancel, refund)
