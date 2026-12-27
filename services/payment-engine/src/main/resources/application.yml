@@ -54,6 +54,11 @@ transactionhub:
   payments:
     expiry-sweep-interval: 1m
     expiry-batch-size: 100
+    # Payments stuck in PROCESSING after a gateway timeout. Wait longer than the gateway read timeout first.
+    recovery-interval: 1m
+    recover-after: 30s
+    recovery-give-up-after: 1h
+    recovery-batch-size: 50
 
 management:
   endpoints:

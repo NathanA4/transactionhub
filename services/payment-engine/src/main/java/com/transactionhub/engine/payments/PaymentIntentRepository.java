@@ -21,4 +21,14 @@ public interface PaymentIntentRepository extends JpaRepository<PaymentIntent, UU
     // Oldest deadline first, so a backlog clears in order.
     @Query("select p.id from PaymentIntent p where p.expiresAt <= :now order by p.expiresAt")
     List<UUID> findIdsDueForExpiry(Instant now, Limit limit);
+
+    // The last history entry of a PROCESSING payment is the move into PROCESSING, so its time is when it started.
+    @Query("""
+            select p.id from PaymentIntent p join p.history h
+            where p.status = com.transactionhub.engine.payments.PaymentIntentStatus.PROCESSING
+              and h.toStatus = com.transactionhub.engine.payments.PaymentIntentStatus.PROCESSING
+              and h.changedAt <= :startedBefore
+            order by h.changedAt
+            """)
+    List<UUID> findIdsProcessingSince(Instant startedBefore, Limit limit);
 }

@@ -225,6 +225,11 @@ public class PaymentIntent {
         history.add(new PaymentStatusChange(this, history.size() + 1, from, to, at));
     }
 
+    /** When the payment moved into its current status. */
+    public Instant getStatusChangedAt() {
+        return history.get(history.size() - 1).getChangedAt();
+    }
+
     /** Oldest first, starting with the creation. */
     public List<PaymentStatusChange> getHistory() {
         return Collections.unmodifiableList(history);
