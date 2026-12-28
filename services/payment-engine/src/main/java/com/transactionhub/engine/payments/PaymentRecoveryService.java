@@ -12,6 +12,7 @@ import java.util.function.Consumer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataAccessException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.data.domain.Limit;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -117,6 +118,9 @@ public class PaymentRecoveryService {
             return outcome;
         } catch (OptimisticLockingFailureException e) {
             // A confirm that finally got its answer, or another sweep, got there first.
+            return Outcome.SKIPPED;
+        } catch (DataAccessException e) {
+            log.warn("Payment intent {} could not be recovered: {}", id, e.getMostSpecificCause().getMessage());
             return Outcome.SKIPPED;
         }
     }

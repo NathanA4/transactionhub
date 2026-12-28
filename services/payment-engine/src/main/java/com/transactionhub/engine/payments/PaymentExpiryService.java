@@ -6,6 +6,7 @@ import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataAccessException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.data.domain.Limit;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -60,6 +61,9 @@ public class PaymentExpiryService {
                 }
             } catch (OptimisticLockingFailureException e) {
                 log.debug("Payment intent {} changed while expiring, skipped", id);
+            } catch (DataAccessException e) {
+                // don't let one bad row block everyone else in the batch
+                log.warn("Payment intent {} could not be expired: {}", id, e.getMostSpecificCause().getMessage());
             }
         }
         return expired;
