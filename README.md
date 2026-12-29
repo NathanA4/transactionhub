@@ -37,9 +37,10 @@ Requirements: JDK 21+, Node.js 24 LTS (20.9+), Docker.
 Copy [.env.example](.env.example) to `.env` and set `POSTGRES_PASSWORD`. Change `POSTGRES_PORT` if 5432 is already in use.
 
 ```bash
-# Backend, PostgreSQL, Redis, and Kafka
+# Backend, gateway simulator, PostgreSQL, Redis, and Kafka
 (cd services && ./mvnw verify)
 docker compose up -d --build --wait         # http://localhost:8080/actuator/health
+bash tests/smoke/payment-flow.sh            # one real payment through the stack
 
 # Dashboard
 npm install

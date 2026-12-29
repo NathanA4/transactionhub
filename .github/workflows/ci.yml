@@ -35,6 +35,9 @@ jobs:
         run: |
           docker compose up -d --build --wait --wait-timeout 240
           curl --fail --silent --show-error http://localhost:8080/actuator/health
+      - name: Make a payment through the stack
+        working-directory: .
+        run: bash tests/smoke/payment-flow.sh
       - name: Show container logs
         if: failure()
         working-directory: .

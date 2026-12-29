@@ -1,5 +1,5 @@
-# Local stack: PostgreSQL, Redis, Kafka, and the payment engine.
-# Build the engine jar first: cd services && ./mvnw package
+# Local stack: PostgreSQL, Redis, Kafka, the gateway simulator and the payment engine.
+# Build the jars first: cd services && ./mvnw package
 # Ports are bound to 127.0.0.1, so nothing is reachable from the network.
 name: transactionhub
 
@@ -78,6 +78,22 @@ services:
     mem_limit: 384m
     logging: *logging
 
+  gateway-simulator:
+    build:
+      context: services/gateway-simulator
+      dockerfile: ../../infrastructure/docker/gateway-simulator.Dockerfile
+    image: transactionhub-gateway-simulator:local
+    ports:
+      - "127.0.0.1:${GATEWAY_PORT:-8090}:8090"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8090/actuator/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 40s
+    mem_limit: 256m
+    logging: *logging
+
   payment-engine:
     build:
       context: services/payment-engine
@@ -89,10 +105,13 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-transactionhub}
       POSTGRES_USER: ${POSTGRES_USER:-transactionhub}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      GATEWAY_URL: http://gateway-simulator:8090
     ports:
       - "127.0.0.1:${SERVER_PORT:-8080}:8080"
     depends_on:
       postgres:
+        condition: service_healthy
+      gateway-simulator:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/actuator/health/readiness"]
