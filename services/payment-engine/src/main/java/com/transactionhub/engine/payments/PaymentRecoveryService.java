@@ -31,20 +31,20 @@ public class PaymentRecoveryService {
 
     private final PaymentIntentRepository paymentIntents;
     private final GatewayClient gateway;
-    private final TransactionTemplate transaction;
+    private final PaymentUpdates updates;
     private final TransactionTemplate readOnly;
     private final Duration recoverAfter;
     private final Duration giveUpAfter;
     private final int batchSize;
 
     PaymentRecoveryService(PaymentIntentRepository paymentIntents, GatewayClient gateway,
-            TransactionTemplate transaction,
+            PaymentUpdates updates, TransactionTemplate transaction,
             @Value("${transactionhub.payments.recover-after:30s}") Duration recoverAfter,
             @Value("${transactionhub.payments.recovery-give-up-after:1h}") Duration giveUpAfter,
             @Value("${transactionhub.payments.recovery-batch-size:50}") int batchSize) {
         this.paymentIntents = paymentIntents;
         this.gateway = gateway;
-        this.transaction = transaction;
+        this.updates = updates;
         this.readOnly = new TransactionTemplate(transaction.getTransactionManager());
         this.readOnly.setReadOnly(true);
         this.recoverAfter = recoverAfter;
@@ -110,11 +110,7 @@ public class PaymentRecoveryService {
 
     private Outcome finish(UUID id, Consumer<PaymentIntent> change, Outcome outcome) {
         try {
-            transaction.executeWithoutResult(status -> {
-                PaymentIntent payment = paymentIntents.findById(id).orElseThrow();
-                change.accept(payment);
-                paymentIntents.saveAndFlush(payment);
-            });
+            updates.update(id, change);
             return outcome;
         } catch (OptimisticLockingFailureException e) {
             // A confirm that finally got its answer, or another sweep, got there first.

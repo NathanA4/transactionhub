@@ -1,17 +1,16 @@
 package com.transactionhub.engine.payments;
 
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.transactionhub.engine.common.money.CurrencyCode;
 import com.transactionhub.engine.common.money.Money;
-import com.transactionhub.engine.merchants.AuthenticatedUser;
 import com.transactionhub.engine.merchants.Merchant;
 import com.transactionhub.engine.merchants.MerchantRepository;
 import com.transactionhub.engine.merchants.UserRole;
 import com.transactionhub.engine.support.IntegrationTest;
+import com.transactionhub.engine.support.TestUsers;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -20,8 +19,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
@@ -110,9 +107,6 @@ class PaymentListTest {
     }
 
     private static RequestPostProcessor user(UUID merchantId) {
-        AuthenticatedUser user = new AuthenticatedUser(
-                UUID.randomUUID(), merchantId, "viewer@example.com", "Test Viewer", UserRole.VIEWER);
-        return authentication(UsernamePasswordAuthenticationToken.authenticated(user, null,
-                UserRole.VIEWER.permissions().stream().map(p -> new SimpleGrantedAuthority(p.name())).toList()));
+        return TestUsers.signedIn(merchantId, UserRole.VIEWER);
     }
 }

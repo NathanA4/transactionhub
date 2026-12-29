@@ -2,7 +2,6 @@ package com.transactionhub.engine.payments;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -10,11 +9,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.transactionhub.engine.common.money.CurrencyCode;
 import com.transactionhub.engine.common.money.Money;
-import com.transactionhub.engine.merchants.AuthenticatedUser;
 import com.transactionhub.engine.merchants.Merchant;
 import com.transactionhub.engine.merchants.MerchantRepository;
 import com.transactionhub.engine.merchants.UserRole;
 import com.transactionhub.engine.support.IntegrationTest;
+import com.transactionhub.engine.support.TestUsers;
 import jakarta.persistence.EntityManager;
 import java.time.Duration;
 import java.time.Instant;
@@ -22,8 +21,6 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.transaction.annotation.Transactional;
@@ -182,9 +179,6 @@ class PaymentExpiryTest {
     }
 
     private RequestPostProcessor user() {
-        AuthenticatedUser user = new AuthenticatedUser(UUID.randomUUID(), merchantId, "user@example.com", "Test User",
-                UserRole.OWNER);
-        return authentication(UsernamePasswordAuthenticationToken.authenticated(user, null,
-                UserRole.OWNER.permissions().stream().map(p -> new SimpleGrantedAuthority(p.name())).toList()));
+        return TestUsers.signedIn(merchantId, UserRole.OWNER);
     }
 }

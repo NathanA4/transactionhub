@@ -8,7 +8,6 @@ import com.transactionhub.engine.gateway.GatewayClient;
 import com.transactionhub.engine.gateway.GatewayException;
 import java.util.List;
 import java.util.UUID;
-import java.util.function.Consumer;
 import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -29,12 +28,14 @@ public class PaymentIntentService {
     private final PaymentIntentRepository paymentIntents;
     private final GatewayClient gateway;
     private final TransactionTemplate transaction;
+    private final PaymentUpdates updates;
 
     PaymentIntentService(PaymentIntentRepository paymentIntents, GatewayClient gateway,
-            TransactionTemplate transaction) {
+            TransactionTemplate transaction, PaymentUpdates updates) {
         this.paymentIntents = paymentIntents;
         this.gateway = gateway;
         this.transaction = transaction;
+        this.updates = updates;
     }
 
     @Transactional
@@ -74,7 +75,7 @@ public class PaymentIntentService {
                 // The gateway refused the request itself. To the merchant that is still a declined payment.
                 DeclineCode code = DeclineCode.fromGateway(ex.code());
                 log.info("Payment intent {} declined, gateway rejected it with {}", paymentIntentId, ex.code());
-                return finish(merchantId, paymentIntentId, payment -> payment.decline(code));
+                return updates.update(paymentIntentId, payment -> payment.decline(code));
             }
             throw ex.kind() == GatewayException.Kind.TIMEOUT
                     ? new ApiException(HttpStatus.GATEWAY_TIMEOUT, ErrorType.API, "gateway_timeout",
@@ -82,22 +83,12 @@ public class PaymentIntentService {
                     : new ApiException(HttpStatus.SERVICE_UNAVAILABLE, ErrorType.API, "gateway_unavailable",
                             "The gateway could not be reached. The payment is still processing.", null);
         }
-        PaymentIntent finished = finish(merchantId, paymentIntentId,
-                payment -> payment.applyAuthorization(authorization));
+        PaymentIntent finished = updates.update(paymentIntentId, payment -> payment.applyAuthorization(authorization));
         if (finished.getDeclineCode() != null) {
             // The card token is never logged, only what the gateway said.
             log.info("Payment intent {} declined by the gateway with {}", paymentIntentId, authorization.declineCode());
         }
         return finished;
-    }
-
-    private PaymentIntent finish(UUID merchantId, UUID paymentIntentId,
-            Consumer<PaymentIntent> change) {
-        return transaction.execute(status -> {
-            PaymentIntent payment = get(merchantId, paymentIntentId);
-            change.accept(payment);
-            return paymentIntents.saveAndFlush(payment);
-        });
     }
 
     public record Page(List<PaymentIntent> data, boolean hasMore) {}
