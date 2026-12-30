@@ -48,7 +48,7 @@ public class PaymentExpiryService {
         for (UUID id : due) {
             try {
                 Boolean done = transaction.execute(status -> {
-                    PaymentIntent payment = paymentIntents.findById(id).orElse(null);
+                    PaymentIntent payment = paymentIntents.lockById(id).orElse(null);
                     if (payment == null || !payment.isDueForExpiry(now)) {
                         return false;
                     }

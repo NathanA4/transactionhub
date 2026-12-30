@@ -24,6 +24,8 @@ class IdempotencyKeys {
 
     record InProgress() implements Claim {}
 
+    record Reused() implements Claim {}
+
     record Stored(int status, String body) implements Claim {}
 
     private final JdbcTemplate jdbc;
@@ -35,24 +37,25 @@ class IdempotencyKeys {
     }
 
     // plain jdbc on purpose: the insert commits straight away so a second request sees the claim
-    Claim claim(UUID merchantId, String key, String method, String path) {
+    Claim claim(UUID merchantId, String key, String method, String path, String fingerprint) {
         Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
         for (int attempt = 0; attempt < 3; attempt++) {
             UUID id = UUID.randomUUID();
             int inserted = jdbc.update("""
                     INSERT INTO idempotency_keys (id, merchant_id, idempotency_key, request_method, request_path,
-                                                  created_at, expires_at)
-                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                                                  request_fingerprint, created_at, expires_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                     ON CONFLICT (merchant_id, idempotency_key) DO NOTHING
-                    """, id, merchantId, key, method, path, Timestamp.from(now),
+                    """, id, merchantId, key, method, path, fingerprint, Timestamp.from(now),
                     Timestamp.from(now.plus(keepFor)));
             if (inserted == 1) {
                 return new Claimed(id);
             }
             List<Claim> existing = jdbc.query("""
-                    SELECT response_status, response_body, expires_at < ? AS expired
+                    SELECT response_status, response_body, request_fingerprint, expires_at < ? AS expired
                     FROM idempotency_keys WHERE merchant_id = ? AND idempotency_key = ?
                     """, (rs, n) -> rs.getBoolean("expired") ? null
+                            : isDifferent(rs.getString("request_fingerprint"), fingerprint) ? new Reused()
                             : rs.getObject("response_status") == null ? new InProgress()
                             : new Stored(rs.getInt("response_status"), rs.getString("response_body")),
                     Timestamp.from(now), merchantId, key);
@@ -66,6 +69,10 @@ class IdempotencyKeys {
                     merchantId, key, Timestamp.from(now));
         }
         return new InProgress();
+    }
+
+    private static boolean isDifferent(String saved, String fingerprint) {
+        return saved != null && !saved.equals(fingerprint);
     }
 
     void complete(UUID id, int status, String body) {

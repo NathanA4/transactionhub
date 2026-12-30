@@ -61,7 +61,7 @@ public class PaymentIntentService {
                     "payment_method");
         }
         PaymentIntent started = transaction.execute(status -> {
-            PaymentIntent payment = get(merchantId, paymentIntentId);
+            PaymentIntent payment = getForUpdate(merchantId, paymentIntentId);
             payment.startConfirmation(paymentMethod);
             return paymentIntents.saveAndFlush(payment);
         });
@@ -111,7 +111,7 @@ public class PaymentIntentService {
      */
     @Transactional
     public PaymentIntent cancel(UUID merchantId, UUID paymentIntentId, CancellationReason reason) {
-        PaymentIntent payment = get(merchantId, paymentIntentId);
+        PaymentIntent payment = getForUpdate(merchantId, paymentIntentId);
         payment.cancel(reason);
         return paymentIntents.saveAndFlush(payment);
     }
@@ -119,7 +119,7 @@ public class PaymentIntentService {
     /** Same as cancel: the version check makes a capture that races the expiry job or a cancel a clean 409. */
     @Transactional
     public PaymentIntent capture(UUID merchantId, UUID paymentIntentId, Long amountToCapture) {
-        PaymentIntent payment = get(merchantId, paymentIntentId);
+        PaymentIntent payment = getForUpdate(merchantId, paymentIntentId);
         payment.capture(amountToCapture);
         return paymentIntents.saveAndFlush(payment);
     }
@@ -127,6 +127,11 @@ public class PaymentIntentService {
     @Transactional(readOnly = true)
     public List<PaymentStatusChange> history(UUID merchantId, UUID paymentIntentId) {
         return List.copyOf(get(merchantId, paymentIntentId).getHistory());
+    }
+
+    private PaymentIntent getForUpdate(UUID merchantId, UUID paymentIntentId) {
+        return paymentIntents.lockByIdAndMerchantId(paymentIntentId, merchantId)
+                .orElseThrow(() -> ApiException.notFound("payment intent", paymentIntentId.toString()));
     }
 
     @Transactional(readOnly = true)

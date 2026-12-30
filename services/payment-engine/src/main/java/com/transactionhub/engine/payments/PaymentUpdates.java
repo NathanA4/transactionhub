@@ -19,7 +19,7 @@ class PaymentUpdates {
     // flush inside so a version clash fails here, not after
     PaymentIntent update(UUID id, Consumer<PaymentIntent> change) {
         return transaction.execute(status -> {
-            PaymentIntent payment = paymentIntents.findById(id).orElseThrow();
+            PaymentIntent payment = paymentIntents.lockById(id).orElseThrow();
             change.accept(payment);
             return paymentIntents.saveAndFlush(payment);
         });

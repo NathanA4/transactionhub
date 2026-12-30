@@ -59,7 +59,10 @@ class IdempotencyFilter extends OncePerRequestFilter {
             return;
         }
 
-        switch (keys.claim(user.merchantId(), key, request.getMethod(), request.getRequestURI())) {
+        CachedBodyRequest cachedRequest = new CachedBodyRequest(request, request.getInputStream().readAllBytes());
+        String fingerprint = RequestFingerprint.of(request.getMethod(), request.getRequestURI(), cachedRequest.body());
+
+        switch (keys.claim(user.merchantId(), key, request.getMethod(), request.getRequestURI(), fingerprint)) {
             case IdempotencyKeys.Stored stored -> {
                 response.setStatus(stored.status());
                 response.setContentType(MediaType.APPLICATION_JSON_VALUE);
@@ -69,7 +72,10 @@ class IdempotencyFilter extends OncePerRequestFilter {
             case IdempotencyKeys.InProgress inProgress -> writeError(request, response, HttpStatus.CONFLICT,
                     ErrorType.IDEMPOTENCY, "idempotency_key_in_use",
                     "A request with this Idempotency-Key is still running. Try again in a moment.");
-            case IdempotencyKeys.Claimed claimed -> runOnce(request, response, chain, claimed);
+            case IdempotencyKeys.Reused reused -> writeError(request, response, HttpStatus.UNPROCESSABLE_CONTENT,
+                    ErrorType.IDEMPOTENCY, "idempotency_key_reused",
+                    "This Idempotency-Key was already used for a different request. Use a new key.");
+            case IdempotencyKeys.Claimed claimed -> runOnce(cachedRequest, response, chain, claimed);
         }
     }
 

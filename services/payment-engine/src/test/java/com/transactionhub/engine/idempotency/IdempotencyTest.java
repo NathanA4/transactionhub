@@ -80,6 +80,37 @@ class IdempotencyTest {
     }
 
     @Test
+    void theSameKeyForADifferentAmountIsRefused() throws Exception {
+        create("order-1", "{\"amount\": 2550}");
+
+        create("order-1", "{\"amount\": 9900}")
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.error.type").value("idempotency_error"))
+                .andExpect(jsonPath("$.error.code").value("idempotency_key_reused"));
+        assertThat(payments()).isEqualTo(1);
+    }
+
+    @Test
+    void theSameKeyOnAnotherEndpointIsRefused() throws Exception {
+        String id = JsonPath.read(create("order-1", "{\"amount\": 2550}").andReturn().getResponse()
+                .getContentAsString(), "$.id");
+
+        mockMvc.perform(post("/v1/payment-intents/{id}/cancel", id)
+                        .with(TestUsers.signedIn(merchantId, UserRole.OWNER))
+                        .header(IdempotencyFilter.HEADER, "order-1"))
+                .andExpect(status().isUnprocessableContent());
+    }
+
+    @Test
+    void spacingAndFieldOrderDoNotMatter() throws Exception {
+        create("order-1", "{\"amount\": 2550, \"description\": \"Coffee\"}");
+
+        create("order-1", "{\"description\":\"Coffee\",\n  \"amount\":2550}")
+                .andExpect(status().isCreated())
+                .andExpect(header().string(IdempotencyFilter.REPLAYED_HEADER, "true"));
+    }
+
+    @Test
     void differentKeysAreDifferentPayments() throws Exception {
         create("order-1", "{\"amount\": 2550}");
         create("order-2", "{\"amount\": 2550}");
@@ -113,7 +144,7 @@ class IdempotencyTest {
     void aRejectedRequestIsReplayedToo() throws Exception {
         create("order-1", "{\"amount\": 0}").andExpect(status().isBadRequest());
 
-        create("order-1", "{\"amount\": 2550}")
+        create("order-1", "{\"amount\": 0}")
                 .andExpect(status().isBadRequest())
                 .andExpect(header().string(IdempotencyFilter.REPLAYED_HEADER, "true"));
         assertThat(payments()).isZero();
@@ -121,7 +152,8 @@ class IdempotencyTest {
 
     @Test
     void aKeyStillRunningIsAConflict() throws Exception {
-        assertThat(keys.claim(merchantId, "order-1", "POST", "/v1/payment-intents"))
+        String fingerprint = RequestFingerprint.of("POST", "/v1/payment-intents", "{\"amount\": 2550}".getBytes());
+        assertThat(keys.claim(merchantId, "order-1", "POST", "/v1/payment-intents", fingerprint))
                 .isInstanceOf(IdempotencyKeys.Claimed.class);
 
         create("order-1", "{\"amount\": 2550}")
@@ -198,7 +230,8 @@ class IdempotencyTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"email\": \"nobody@example.com\", \"password\": \"wrong-password\"}"))
                 .andExpect(status().isUnauthorized());
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM idempotency_keys", Integer.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM idempotency_keys WHERE idempotency_key = 'login-1'",
+                Integer.class)).isZero();
     }
 
     private String newPaymentId() throws Exception {
