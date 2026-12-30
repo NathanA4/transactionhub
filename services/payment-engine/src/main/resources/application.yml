@@ -59,6 +59,9 @@ transactionhub:
     recover-after: 30s
     recovery-give-up-after: 1h
     recovery-batch-size: 50
+  idempotency:
+    keep-for: 24h
+    cleanup-interval: 1h
 
 management:
   endpoints:
