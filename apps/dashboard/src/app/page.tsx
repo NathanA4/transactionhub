@@ -1,4 +1,7 @@
+import Link from "next/link";
 import { Logo } from "@/components/brand/logo";
+import { getToken } from "@/lib/session";
+import { signOut } from "./(auth)/actions";
 
 const REPOSITORY_URL = "https://github.com/NathanA4/transactionhub";
 
@@ -21,7 +24,9 @@ const principles = [
   },
 ];
 
-export default function Home() {
+export default async function Home() {
+  const signedIn = Boolean(await getToken());
+
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="border-b border-border">
@@ -34,6 +39,15 @@ export default function Home() {
             <a className="hover:text-foreground" href={REPOSITORY_URL}>
               GitHub
             </a>
+            {signedIn ? (
+              <form action={signOut}>
+                <button className="hover:text-foreground">Sign out</button>
+              </form>
+            ) : (
+              <Link className="font-medium text-foreground hover:underline" href="/sign-in">
+                Sign in
+              </Link>
+            )}
           </nav>
         </div>
       </header>
