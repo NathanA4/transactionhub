@@ -147,7 +147,7 @@ class AuthenticationTest {
         assertThat(jdbc.queryForObject("SELECT password_hash FROM users WHERE id = ?", String.class, user.getId()))
                 .startsWith("{bcrypt}")
                 .doesNotContain(PASSWORD);
-        assertThat(jdbc.queryForObject("SELECT token_hash FROM user_sessions", String.class))
+        assertThat(jdbc.queryForObject("SELECT token_hash FROM user_sessions WHERE user_id = ?", String.class, user.getId()))
                 .isEqualTo(SessionToken.hash(token))
                 .isNotEqualTo(token);
     }
