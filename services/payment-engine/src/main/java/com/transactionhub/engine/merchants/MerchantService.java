@@ -4,6 +4,7 @@ import com.transactionhub.engine.common.error.ApiException;
 import com.transactionhub.engine.common.error.ErrorType;
 import com.transactionhub.engine.common.money.CurrencyCode;
 import com.transactionhub.engine.common.security.PasswordHasher;
+import com.transactionhub.engine.ledger.LedgerAccounts;
 import java.util.UUID;
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -19,11 +20,14 @@ public class MerchantService {
     private final MerchantRepository merchants;
     private final UserRepository users;
     private final PasswordHasher passwordHasher;
+    private final LedgerAccounts ledgerAccounts;
 
-    MerchantService(MerchantRepository merchants, UserRepository users, PasswordHasher passwordHasher) {
+    MerchantService(MerchantRepository merchants, UserRepository users, PasswordHasher passwordHasher,
+            LedgerAccounts ledgerAccounts) {
         this.merchants = merchants;
         this.users = users;
         this.passwordHasher = passwordHasher;
+        this.ledgerAccounts = ledgerAccounts;
     }
 
     /** Creates a merchant and its owner together. If either fails, neither is kept. */
@@ -32,8 +36,9 @@ public class MerchantService {
             String password) {
         String passwordHash = passwordHasher.hash(password);
         Merchant merchant = merchants.save(new Merchant(businessName, defaultCurrency));
+        User owner;
         try {
-            return users.saveAndFlush(new User(merchant, email, fullName, UserRole.OWNER, passwordHash));
+            owner = users.saveAndFlush(new User(merchant, email, fullName, UserRole.OWNER, passwordHash));
         } catch (DataIntegrityViolationException ex) {
             // The database decides, so two simultaneous sign-ups with one email cannot both succeed.
             if (ex.getCause() instanceof ConstraintViolationException violation
@@ -43,6 +48,8 @@ public class MerchantService {
             }
             throw ex;
         }
+        ledgerAccounts.openMerchantAccounts(merchant.getId(), defaultCurrency);
+        return owner;
     }
 
     @Transactional(readOnly = true)
@@ -59,6 +66,7 @@ public class MerchantService {
         }
         if (defaultCurrency != null) {
             merchant.changeDefaultCurrency(defaultCurrency);
+            ledgerAccounts.openMerchantAccounts(merchantId, defaultCurrency);
         }
         return merchants.saveAndFlush(merchant);
     }
