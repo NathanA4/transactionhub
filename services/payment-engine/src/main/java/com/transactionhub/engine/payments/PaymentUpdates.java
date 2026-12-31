@@ -10,10 +10,13 @@ class PaymentUpdates {
 
     private final PaymentIntentRepository paymentIntents;
     private final TransactionTemplate transaction;
+    private final CaptureBookings bookings;
 
-    PaymentUpdates(PaymentIntentRepository paymentIntents, TransactionTemplate transaction) {
+    PaymentUpdates(PaymentIntentRepository paymentIntents, TransactionTemplate transaction,
+            CaptureBookings bookings) {
         this.paymentIntents = paymentIntents;
         this.transaction = transaction;
+        this.bookings = bookings;
     }
 
     // flush inside so a version clash fails here, not after
@@ -21,7 +24,9 @@ class PaymentUpdates {
         return transaction.execute(status -> {
             PaymentIntent payment = paymentIntents.lockById(id).orElseThrow();
             change.accept(payment);
-            return paymentIntents.saveAndFlush(payment);
+            PaymentIntent saved = paymentIntents.saveAndFlush(payment);
+            bookings.bookIfCaptured(saved);
+            return saved;
         });
     }
 }

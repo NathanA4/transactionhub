@@ -12,13 +12,15 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@RequestMapping("/v1/ledger/accounts")
+@RequestMapping("/v1/ledger")
 class LedgerAccountController {
 
     private final LedgerAccounts ledgerAccounts;
+    private final Balances balances;
 
-    LedgerAccountController(LedgerAccounts ledgerAccounts) {
+    LedgerAccountController(LedgerAccounts ledgerAccounts, Balances balances) {
         this.ledgerAccounts = ledgerAccounts;
+        this.balances = balances;
     }
 
     record AccountResponse(UUID id, AccountType type, AccountType.Category category,
@@ -32,10 +34,18 @@ class LedgerAccountController {
 
     record AccountList(List<AccountResponse> data) {}
 
-    @GetMapping
+    record BalanceList(List<Balances.Balance> data) {}
+
+    @GetMapping("/accounts")
     @PreAuthorize("hasAuthority('PAYMENTS_READ')")
     AccountList list(@AuthenticationPrincipal AuthenticatedUser user) {
         return new AccountList(ledgerAccounts.forMerchant(user.merchantId()).stream()
                 .map(AccountResponse::from).toList());
+    }
+
+    @GetMapping("/balances")
+    @PreAuthorize("hasAuthority('PAYMENTS_READ')")
+    BalanceList balances(@AuthenticationPrincipal AuthenticatedUser user) {
+        return new BalanceList(balances.forMerchant(user.merchantId()));
     }
 }

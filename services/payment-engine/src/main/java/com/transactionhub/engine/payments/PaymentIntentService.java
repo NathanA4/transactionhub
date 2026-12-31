@@ -29,13 +29,15 @@ public class PaymentIntentService {
     private final GatewayClient gateway;
     private final TransactionTemplate transaction;
     private final PaymentUpdates updates;
+    private final CaptureBookings bookings;
 
     PaymentIntentService(PaymentIntentRepository paymentIntents, GatewayClient gateway,
-            TransactionTemplate transaction, PaymentUpdates updates) {
+            TransactionTemplate transaction, PaymentUpdates updates, CaptureBookings bookings) {
         this.paymentIntents = paymentIntents;
         this.gateway = gateway;
         this.transaction = transaction;
         this.updates = updates;
+        this.bookings = bookings;
     }
 
     @Transactional
@@ -121,7 +123,9 @@ public class PaymentIntentService {
     public PaymentIntent capture(UUID merchantId, UUID paymentIntentId, Long amountToCapture) {
         PaymentIntent payment = getForUpdate(merchantId, paymentIntentId);
         payment.capture(amountToCapture);
-        return paymentIntents.saveAndFlush(payment);
+        PaymentIntent saved = paymentIntents.saveAndFlush(payment);
+        bookings.bookIfCaptured(saved);
+        return saved;
     }
 
     @Transactional(readOnly = true)
