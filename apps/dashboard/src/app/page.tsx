@@ -40,9 +40,14 @@ export default async function Home() {
               GitHub
             </a>
             {signedIn ? (
-              <form action={signOut}>
-                <button className="hover:text-foreground">Sign out</button>
-              </form>
+              <>
+                <Link className="font-medium text-foreground hover:underline" href="/payments">
+                  Dashboard
+                </Link>
+                <form action={signOut}>
+                  <button className="hover:text-foreground">Sign out</button>
+                </form>
+              </>
             ) : (
               <Link className="font-medium text-foreground hover:underline" href="/sign-in">
                 Sign in

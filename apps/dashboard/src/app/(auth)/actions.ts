@@ -22,7 +22,7 @@ export async function signIn(_: FormState, form: FormData): Promise<FormState> {
     if (!(e instanceof ApiError)) throw e;
     return { error: e.status === 401 ? "That email and password don't match." : e.message, values: { email } };
   }
-  redirect("/");
+  redirect("/payments");
 }
 
 export async function signUp(_: FormState, form: FormData): Promise<FormState> {
@@ -34,7 +34,7 @@ export async function signUp(_: FormState, form: FormData): Promise<FormState> {
     if (!(e instanceof ApiError)) throw e;
     return { error: e.message, values };
   }
-  redirect("/");
+  redirect("/payments");
 }
 
 export async function signOut() {

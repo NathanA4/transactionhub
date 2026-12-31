@@ -62,6 +62,10 @@ transactionhub:
   idempotency:
     keep-for: 24h
     cleanup-interval: 1h
+  # made-up sandbox pricing: 2.9% plus a flat amount in each currency's smallest unit
+  fees:
+    basis-points: 290
+    fixed: AUD:30,CAD:30,ETB:1000,EUR:25,GBP:20,JPY:40,USD:30
 
 management:
   endpoints:
