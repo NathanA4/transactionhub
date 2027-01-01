@@ -24,9 +24,8 @@ class PaymentUpdates {
         return transaction.execute(status -> {
             PaymentIntent payment = paymentIntents.lockById(id).orElseThrow();
             change.accept(payment);
-            PaymentIntent saved = paymentIntents.saveAndFlush(payment);
-            bookings.bookIfCaptured(saved);
-            return saved;
+            bookings.bookIfCaptured(payment);
+            return paymentIntents.saveAndFlush(payment);
         });
     }
 }

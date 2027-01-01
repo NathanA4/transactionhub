@@ -83,6 +83,9 @@ public class PaymentIntent {
     @Column(name = "captured_at")
     private Instant capturedAt;
 
+    @Column
+    private Long fee;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -274,6 +277,14 @@ public class PaymentIntent {
 
     public Instant getCapturedAt() {
         return capturedAt;
+    }
+
+    public Long getFee() {
+        return fee;
+    }
+
+    void chargeFee(long amount) {
+        fee = amount;
     }
 
     /** Null unless the payment was declined. */

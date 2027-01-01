@@ -2,6 +2,7 @@ package com.transactionhub.engine.payments;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
@@ -16,6 +17,8 @@ import com.transactionhub.engine.gateway.GatewayAuthorization;
 import com.transactionhub.engine.gateway.GatewayClient;
 import com.transactionhub.engine.ledger.Balances;
 import com.transactionhub.engine.ledger.Balances.Balance;
+import com.transactionhub.engine.ledger.EntryKind;
+import com.transactionhub.engine.ledger.Journal;
 import com.transactionhub.engine.ledger.LedgerAccounts;
 import com.transactionhub.engine.merchants.Merchant;
 import com.transactionhub.engine.merchants.MerchantRepository;
@@ -40,6 +43,9 @@ class BalanceTest {
 
     @Autowired
     private Balances balances;
+
+    @Autowired
+    private Journal journal;
 
     @Autowired
     private CaptureBookings bookings;
@@ -73,10 +79,12 @@ class BalanceTest {
     }
 
     @Test
-    void automaticCaptureLandsInPending() {
-        pay(2500, CaptureMethod.AUTOMATIC);
+    void automaticCaptureLandsInPendingMinusTheFee() {
+        UUID id = pay(2500, CaptureMethod.AUTOMATIC);
 
-        assertThat(balances.forMerchant(merchantId)).containsExactly(new Balance(CurrencyCode.CAD, 2500, 0));
+        // 2.9% of 2500 is 72.5, so 73, plus 30
+        assertThat(paymentIntents.findById(id).orElseThrow().getFee()).isEqualTo(103);
+        assertThat(balances.forMerchant(merchantId)).containsExactly(new Balance(CurrencyCode.CAD, 2397, 0));
     }
 
     @Test
@@ -86,7 +94,7 @@ class BalanceTest {
         UUID held = pay(4000, CaptureMethod.MANUAL);
         payments.capture(merchantId, held, null);
 
-        assertThat(balances.forMerchant(merchantId)).containsExactly(new Balance(CurrencyCode.CAD, 7500, 0));
+        assertThat(balances.forMerchant(merchantId)).containsExactly(new Balance(CurrencyCode.CAD, 7192, 0));
     }
 
     @Test
@@ -96,7 +104,7 @@ class BalanceTest {
 
         payments.capture(merchantId, held, 1500L);
 
-        assertThat(balances.forMerchant(merchantId)).containsExactly(new Balance(CurrencyCode.CAD, 1500, 0));
+        assertThat(balances.forMerchant(merchantId)).containsExactly(new Balance(CurrencyCode.CAD, 1426, 0));
     }
 
     @Test
@@ -118,8 +126,9 @@ class BalanceTest {
         assertThatThrownBy(() -> payments.capture(merchantId, held, null)).isInstanceOf(ApiException.class);
         bookings.bookIfCaptured(paymentIntents.findById(held).orElseThrow());
 
-        assertThat(entriesFor(held)).isEqualTo(1);
-        assertThat(balances.forMerchant(merchantId)).containsExactly(new Balance(CurrencyCode.CAD, 4000, 0));
+        // one for the capture, one for the fee
+        assertThat(entriesFor(held)).isEqualTo(2);
+        assertThat(balances.forMerchant(merchantId)).containsExactly(new Balance(CurrencyCode.CAD, 3854, 0));
     }
 
     @Test
@@ -129,7 +138,43 @@ class BalanceTest {
         pay(2500, CaptureMethod.AUTOMATIC);
 
         assertThat(balances.forMerchant(merchantId)).containsExactly(
-                new Balance(CurrencyCode.CAD, 2500, 0), new Balance(CurrencyCode.JPY, 500, 0));
+                new Balance(CurrencyCode.CAD, 2397, 0), new Balance(CurrencyCode.JPY, 445, 0));
+    }
+
+    @Test
+    void theFeeMovesFromTheMerchantToThePlatform() {
+        UUID id = pay(2500, CaptureMethod.AUTOMATIC);
+
+        assertThat(journal.find(EntryKind.PLATFORM_FEE, id).lines())
+                .extracting(l -> l.accountType() + " " + l.side() + " " + l.amount())
+                .containsExactly("MERCHANT_PENDING DEBIT 103", "PLATFORM_FEES CREDIT 103");
+    }
+
+    @Test
+    void aTinyPaymentNeverLeavesTheMerchantOwing() {
+        pay(10, CaptureMethod.AUTOMATIC);
+
+        assertThat(balances.forMerchant(merchantId)).containsExactly(new Balance(CurrencyCode.CAD, 0, 0));
+    }
+
+    @Test
+    void paymentShowsItsFeeOnceCaptured() throws Exception {
+        UUID held = pay(4000, CaptureMethod.MANUAL);
+        var user = TestUsers.signedIn(merchantId, UserRole.VIEWER);
+        mockMvc.perform(get("/v1/payment-intents/" + held).with(user)).andExpect(jsonPath("$.fee").value(nullValue()));
+
+        payments.capture(merchantId, held, 1500L);
+
+        // based on the 1500 taken, not the 4000 held
+        mockMvc.perform(get("/v1/payment-intents/" + held).with(user)).andExpect(jsonPath("$.fee").value(74));
+    }
+
+    @Test
+    void databaseRejectsAFeeBiggerThanTheCapture() {
+        UUID id = pay(2500, CaptureMethod.AUTOMATIC);
+
+        assertThatThrownBy(() -> jdbc.update("UPDATE payment_intents SET fee = 2501 WHERE id = ?", id))
+                .hasMessageContaining("payment_intents_fee_within_captured");
     }
 
     @Test
@@ -140,7 +185,7 @@ class BalanceTest {
         mockMvc.perform(get("/v1/ledger/balances").with(TestUsers.signedIn(merchantId, UserRole.VIEWER)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data[0].currency").value("CAD"))
-                .andExpect(jsonPath("$.data[0].pending").value(2500))
+                .andExpect(jsonPath("$.data[0].pending").value(2397))
                 .andExpect(jsonPath("$.data[0].available").value(0));
 
         mockMvc.perform(get("/v1/ledger/balances").with(TestUsers.signedIn(someoneElse, UserRole.VIEWER)))

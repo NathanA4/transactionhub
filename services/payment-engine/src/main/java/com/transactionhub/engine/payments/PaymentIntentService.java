@@ -123,9 +123,8 @@ public class PaymentIntentService {
     public PaymentIntent capture(UUID merchantId, UUID paymentIntentId, Long amountToCapture) {
         PaymentIntent payment = getForUpdate(merchantId, paymentIntentId);
         payment.capture(amountToCapture);
-        PaymentIntent saved = paymentIntents.saveAndFlush(payment);
-        bookings.bookIfCaptured(saved);
-        return saved;
+        bookings.bookIfCaptured(payment);
+        return paymentIntents.saveAndFlush(payment);
     }
 
     @Transactional(readOnly = true)
