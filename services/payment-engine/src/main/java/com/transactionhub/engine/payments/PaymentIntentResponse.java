@@ -6,14 +6,15 @@ import java.util.UUID;
 
 record PaymentIntentResponse(UUID id, long amount, CurrencyCode currency, PaymentIntentStatus status,
         String description, CaptureMethod captureMethod, long amountCapturable, String paymentMethod,
-        Long amountCaptured, Instant capturedAt, Long fee, String gatewayAuthorizationId, Decline decline,
-        Instant expiresAt, CancellationReason cancellationReason, Instant canceledAt, Instant createdAt) {
+        Long amountCaptured, Instant capturedAt, Long fee, long amountRefunded, String gatewayAuthorizationId,
+        Decline decline, Instant expiresAt, CancellationReason cancellationReason, Instant canceledAt,
+        Instant createdAt) {
 
     static PaymentIntentResponse from(PaymentIntent payment) {
         return new PaymentIntentResponse(payment.getId(), payment.getAmount().minorUnits(),
                 payment.getAmount().currency(), payment.getStatus(), payment.getDescription(),
                 payment.getCaptureMethod(), payment.getAmountCapturable(), payment.getPaymentMethod(),
-                payment.getAmountCaptured(), payment.getCapturedAt(), payment.getFee(),
+                payment.getAmountCaptured(), payment.getCapturedAt(), payment.getFee(), payment.getAmountRefunded(),
                 payment.getGatewayAuthorizationId(), Decline.from(payment.getDeclineCode()), payment.getExpiresAt(),
                 payment.getCancellationReason(), payment.getCanceledAt(), payment.getCreatedAt());
     }

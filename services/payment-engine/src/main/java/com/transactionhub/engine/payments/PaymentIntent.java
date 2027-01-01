@@ -86,6 +86,9 @@ public class PaymentIntent {
     @Column
     private Long fee;
 
+    @Column(name = "amount_refunded", nullable = false)
+    private long amountRefunded;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -198,6 +201,24 @@ public class PaymentIntent {
         amountCaptured = captured;
     }
 
+    /** Gives back part of a captured payment, or all that's left when there's no amount. Returns how much. */
+    long refund(Long requested) {
+        if (status != PaymentIntentStatus.SUCCEEDED) {
+            throw unexpectedState("This payment is " + status + " and cannot be refunded");
+        }
+        long left = amountCaptured - amountRefunded;
+        if (left == 0) {
+            throw new ApiException(HttpStatus.CONFLICT, ErrorType.INVALID_REQUEST, "payment_already_refunded",
+                    "This payment has already been fully refunded", null);
+        }
+        long toRefund = requested == null ? left : requested;
+        if (toRefund < 1 || toRefund > left) {
+            throw ApiException.invalid("parameter_invalid", "amount must be between 1 and " + left, "amount");
+        }
+        amountRefunded += toRefund;
+        return toRefund;
+    }
+
     private static ApiException unexpectedState(String message) {
         return new ApiException(HttpStatus.CONFLICT, ErrorType.INVALID_REQUEST, "payment_intent_unexpected_state",
                 message, null);
@@ -281,6 +302,10 @@ public class PaymentIntent {
 
     public Long getFee() {
         return fee;
+    }
+
+    public long getAmountRefunded() {
+        return amountRefunded;
     }
 
     void chargeFee(long amount) {
