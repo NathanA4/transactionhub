@@ -1,7 +1,5 @@
-import { redirect } from "next/navigation";
 import { Logo } from "@/components/brand/logo";
-import { ApiError, engine } from "@/lib/api";
-import { getToken } from "@/lib/session";
+import { load } from "@/lib/session";
 import { signOut } from "../(auth)/actions";
 import { NavLink } from "./nav-link";
 
@@ -12,12 +10,7 @@ const NAV = [
 ];
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
-  const token = await getToken();
-  if (!token) redirect("/sign-in");
-  const merchant = await engine<{ name: string }>("/v1/merchant", { token }).catch((e) => {
-    if (e instanceof ApiError && e.status === 401) redirect("/session-expired");
-    throw e;
-  });
+  const merchant = await load<{ name: string }>("/v1/merchant");
 
   return (
     <div className="flex min-h-dvh flex-col md:flex-row">
